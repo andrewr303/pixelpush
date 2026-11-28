@@ -18,7 +18,7 @@ import {
   summaryLine
 } from "./model.js"
 import { avatar, metaOf, names, options, projectGlyph, teamOf, teamTile, priorityIcon, stateIcon } from "./fields.js"
-import { consentCard, createButton, iconButton, keycaps, statusBlock } from "./quick-view.js"
+import { captureDestination, captureRepoContext, consentCard, createButton, iconButton, keycaps, statusBlock, workspaceMenu } from "./quick-view.js"
 
 const check = () => icon("check", 10, 3)
 
@@ -488,11 +488,17 @@ function fieldsColumn(ctx) {
       "div",
       { class: "fc-field-wrap", key: id },
       h("span", { class: "label" }, label),
-      fieldMenu(ctx, { id, label: label.charAt(0) + label.slice(1).toLowerCase(), variant: "field", items: options(ctx, id), selected: valueOf(d, id), trigger, disabled: ctx.linear.status !== "ready" && !ctx.linear.teams.length })
+      fieldMenu(ctx, { id, label: label.charAt(0) + label.slice(1).toLowerCase(), variant: "field", items: options(ctx, id), selected: valueOf(d, id), trigger, disabled: ctx.ui.busy || (ctx.linear.status !== "ready" && !ctx.linear.teams.length) })
     )
   return h(
     "div",
     { class: "fc-fields" },
+    captureDestination(ctx),
+    captureRepoContext(ctx),
+    d.destination !== "github" && [
+    ctx.linear.connections.workspaces.length > 0 && h("div", { class: "fc-field-wrap", key: "workspace" },
+      h("span", { class: "label" }, "WORKSPACE"), workspaceMenu(ctx, "field")
+    ),
     field("team", "TEAM", [teamTile(teamOf(ctx), 16), h("span", { class: "fc-field-text" }, n.team)]),
     field("project", "PROJECT", [projectGlyph(), h("span", { class: "fc-field-text" }, n.project)]),
     field("status", "STATUS", [n.state ? stateIcon(n.state.type, n.state.color) : stateIcon("backlog"), h("span", { class: "fc-field-text" }, n.status)]),
@@ -516,6 +522,7 @@ function fieldsColumn(ctx) {
           : h("span", { class: "muted" }, meta ? "This team has no labels" : ctx.linear.status === "loading" ? "Loading…" : "—")
       )
     )
+    ]
   )
 }
 
@@ -532,7 +539,7 @@ export function fullView(ctx) {
     h("div", { class: "fc-backdrop", key: "fc-backdrop" }),
     h(
       "div",
-      { class: "fc", key: "fc", role: "dialog", "aria-modal": "true", "aria-label": "New Linear issue", style: ui.growOrigin ? `transform-origin: ${ui.growOrigin}` : undefined },
+      { class: "fc", key: "fc", role: "dialog", "aria-modal": "true", "aria-label": d.destination === "github" ? "New GitHub issue" : "New Linear issue", style: ui.growOrigin ? `transform-origin: ${ui.growOrigin}` : undefined },
       header(ctx),
       well(ctx),
       tabs(ctx),

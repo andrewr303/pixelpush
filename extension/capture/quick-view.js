@@ -27,12 +27,14 @@ export function statusBlock(ctx, where) {
         ui.error.action && h("button", { type: "button", class: "banner-btn", onClick: ui.error.action.run }, ui.error.action.label)
       )
     )
+  } else if (ctx.draft.destination === "github") {
+    if (ctx.project?.kind !== "github") out.push(h("p", { class: "banner", role: "alert" }, "Link this site to a GitHub repository in Pixelpush Settings."))
   } else if (linear.status === "off" && where) {
     out.push(
       h(
         "div",
         { class: "banner" },
-        h("span", { class: "banner-text" }, "Linear is not connected. Add a personal API key on the side panel’s Issue tab."),
+        h("span", { class: "banner-text" }, "Linear is not connected. Add a workspace in the side panel’s Settings."),
         h("button", { type: "button", class: "banner-btn", onClick: ctx.actions.openPanel }, "Open side panel")
       )
     )
@@ -53,10 +55,56 @@ export function createButton(ctx, cls) {
   const busy = ctx.ui.busy
   return h(
     "button",
-    { type: "button", class: cx("btn-primary", cls), onClick: ctx.actions.create, disabled: busy, "aria-busy": busy ? "true" : undefined },
+    {
+      type: "button", class: cx("btn-primary", cls), onClick: ctx.actions.create,
+      disabled: busy || (ctx.draft.destination === "github" ? ctx.project?.kind !== "github" : ["loading", "error"].includes(ctx.linear.status)),
+      "aria-busy": busy ? "true" : undefined
+    },
     busy && spinner(14),
     busy ? ctx.ui.phase || "Creating…" : "Create issue"
   )
+}
+
+export function captureDestination(ctx) {
+  if (ctx.project?.kind !== "github" && ctx.draft.destination !== "github") return null
+  const github = ctx.draft.destination === "github"
+  return h("div", { class: "capture-destination" },
+    h("label", {}, "File to",
+      h("select", {
+        "aria-label": "Issue destination", disabled: ctx.ui.busy,
+        value: ctx.draft.destination, onChange: (event) => ctx.actions.setDestination(event.target.value)
+      },
+        h("option", { value: "linear", selected: !github }, "Linear"),
+        h("option", { value: "github", selected: github, disabled: ctx.project?.kind !== "github" }, "GitHub")
+      )
+    ),
+    github && ctx.project?.target && h("p", { class: "muted" },
+      `${ctx.project.target.owner}/${ctx.project.target.repo} · GitHub issues include the capture details as text.`
+    )
+  )
+}
+
+export function captureRepoContext(ctx) {
+  const paths = ctx.project?.contextPaths
+  if (!ctx.ai.info?.available || !paths?.length) return null
+  return h("div", { class: "capture-repo-context" },
+    h("label", {},
+      h("input", { type: "checkbox", checked: ctx.includeRepoContext, disabled: ctx.draft.ai.status === "busy", onChange: ctx.actions.toggleRepoContext }),
+      `Send ${paths.length} linked repo ${paths.length === 1 ? "file" : "files"} to the configured AI provider`
+    ),
+    ctx.includeRepoContext && h("ul", {}, paths.map((path) => h("li", { key: path }, path)))
+  )
+}
+
+export function workspaceMenu(ctx, variant) {
+  const items = options(ctx, "workspace")
+  if (!items.length) return null
+  return fieldMenu(ctx, {
+    id: "workspace", label: "Linear workspace", variant, items, selected: ctx.draft.workspaceId,
+    disabled: ctx.ui.busy || (items.length === 1 && !!ctx.linear.ws),
+    trigger: h("span", { class: variant === "chip" ? "chip-label" : "fc-field-text" },
+      ctx.linear.ws?.name || "Choose workspace")
+  })
 }
 
 export function consentCard(ctx) {
@@ -68,7 +116,7 @@ export function consentCard(ctx) {
     h(
       "p",
       {},
-      `Pixelpush does not host a model. Drafting sends ${info.endpoint} the screenshot, the captured element’s HTML, styles and matching CSS, the page URL, and the console and network lines you include. Thorough mode also sends excerpts of related files the page loaded. It never sends cookies, form values or keys.`
+      `Pixelpush does not host a model. Drafting sends ${info.endpoint} the screenshot, the captured element’s HTML, styles and matching CSS, the page URL, and the console and network lines you include. Thorough mode can include related files loaded by the page. Selecting linked repo files also sends excerpts from the listed files.`
     ),
     h(
       "div",
@@ -95,7 +143,7 @@ function created(ctx) {
     h(
       "div",
       { class: "qv-created-actions" },
-      h("button", { type: "button", class: "btn-primary sm", "data-focus": "open-linear", onClick: ctx.actions.openLinear }, "Open in Linear", icon("external-link", 13)),
+      h("button", { type: "button", class: "btn-primary sm", "data-focus": "open-linear", onClick: ctx.actions.openLinear }, c.provider === "github" ? "Open on GitHub" : "Open in Linear", icon("external-link", 13)),
       h("button", { type: "button", class: "btn-ghost sm", onClick: ctx.actions.newCapture }, "New capture")
     )
   )
@@ -193,21 +241,27 @@ function editor(ctx) {
         )
       ),
       ctx.ui.consent?.where === "quick" && consentCard(ctx),
+      captureDestination(ctx),
+      captureRepoContext(ctx),
+      d.destination !== "github" && ctx.linear.connections.workspaces.length > 0 && h("div", { class: "qv-workspace" },
+        h("span", { class: "qv-attached-label" }, "Workspace"),
+        workspaceMenu(ctx, "chip")
+      ),
       h(
         "div",
         { class: "qv-actions" },
         aiButton(ctx),
         h("span", { class: "spacer" }),
-        fieldMenu(ctx, {
+        d.destination !== "github" && fieldMenu(ctx, {
           id: "team",
           label: "Team",
           variant: "chip",
           items: options(ctx, "team"),
           selected: d.fields.teamId,
-          disabled: linearOff && !ctx.linear.teams.length,
+          disabled: ctx.ui.busy || (linearOff && !ctx.linear.teams.length),
           trigger: [teamTile(teamOf(ctx)), h("span", { class: "chip-label" }, n.team)]
         }),
-        fieldMenu(ctx, {
+        d.destination !== "github" && fieldMenu(ctx, {
           id: "priority",
           label: "Priority",
           variant: "chip",
@@ -234,7 +288,7 @@ export function quickView(ctx) {
   const isCreated = ctx.draft.view === "created"
   return h(
     "div",
-    { class: "qv", key: "qv", role: "dialog", "aria-label": isCreated ? "Linear issue created" : "New Linear issue" },
+    { class: "qv", key: "qv", role: "dialog", "aria-label": ctx.draft.created?.provider === "github" ? "GitHub issue created" : isCreated ? "Linear issue created" : ctx.draft.destination === "github" ? "New GitHub issue" : "New Linear issue" },
     h("span", { class: "qv-arrow", "aria-hidden": "true" }),
     h("div", { class: "qv-inner" }, isCreated ? created(ctx) : editor(ctx))
   )

@@ -1,0 +1,65 @@
+.pp-github-issues {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.pp-github-issues > * {
+  min-width: 0;
+}
+
+.pp-github-issue-toolbar,
+.pp-github-issue-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.pp-github-issue-destination,
+.pp-github-rewrite {
+  display: grid;
+  gap: 4px;
+}
+
+.pp-github-issue-destination select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.pp-github-issue-destination > button,
+.pp-github-issues .pp-recent > button,
+.pp-github-rewrite button {
+  justify-self: start;
+}
+
+.pp-github-issue-composer .pp-composer-body label + label {
+  margin-top: 8px;
+}
+
+.pp-github-rewrite {
+  padding-block-end: 8px;
+}
+
+.pp-github-create-feedback {
+  margin: 0 14px 10px;
+  overflow-wrap: anywhere;
+}
+
+.pp-github-issue-filter {
+  margin-block: 8px 4px;
+}
+
+.pp-github-issue-filter > [aria-pressed="true"] {
+  color: var(--pp-accent-text);
+  background: var(--pp-surface);
+  box-shadow: inset 0 0 0 1px var(--pp-field-border);
+}
+
+.pp-github-issues .pp-issue-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}

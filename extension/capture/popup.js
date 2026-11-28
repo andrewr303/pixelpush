@@ -1,6 +1,8 @@
 // Toolbar popup: start a capture (element, area, full window) or open the
 // side panel on this tab.
 import { iconSvg } from "./icons.js"
+import { watchConnections } from "../linear/connection.js"
+import { getProjects, matchProject } from "../github/projects.js"
 
 const $ = (sel) => document.querySelector(sel)
 const modes = [...document.querySelectorAll(".pop-mode")]
@@ -103,18 +105,23 @@ async function init() {
     }
   })
 
-  chrome.storage.local.get("linearAuth").then(({ linearAuth }) => {
-    const ws = linearAuth?.workspaces?.[linearAuth.activeOrgId] || Object.values(linearAuth?.workspaces || {})[0]
+  const github = await getProjects().then((items) => matchProject(tab?.url, items)).catch(() => null)
+  if (github?.kind === "github") {
     const label = $("#linear")
+    label.textContent = "GitHub available"
+    label.title = `Captures can be filed to ${github.target.owner}/${github.target.repo}`
+  } else watchConnections(({ workspaces, activeOrgId }) => {
+    const ws = workspaces.find((entry) => entry.orgId === activeOrgId)
+    const label = $("#linear")
+    label.classList.toggle("off", !ws)
     if (ws?.name) {
       label.textContent = `Linear · ${ws.name}`
-      label.title = `Issues go to the ${ws.name} workspace`
+      label.title = `New captures start in ${ws.name}`
     } else {
       label.textContent = "Linear not connected"
-      label.classList.add("off")
-      label.title = "Connect Linear on the side panel's Issue tab"
+      label.title = "Add a Linear workspace in the side panel’s Settings"
     }
-  })
+  }, () => { $("#linear").textContent = "Could not load Linear workspaces" })
 
   if (!tab?.id) return block("blocked")
   const res = await chrome.runtime.sendMessage({ type: "pp-capture:can", tabId: tab.id }).catch(() => null)
