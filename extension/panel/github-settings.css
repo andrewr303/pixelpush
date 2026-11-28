@@ -1,0 +1,123 @@
+.pp-github-settings {
+  display: grid;
+  gap: var(--space-5);
+  margin-block: var(--space-4);
+  padding-block-end: var(--space-4);
+  border-bottom: 1px solid var(--border-soft);
+  min-width: 0;
+}
+
+.pp-github-settings .pp-project-form {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  align-items: start;
+}
+
+.pp-github-settings .pp-project-form > :is(button, a) {
+  justify-self: start;
+}
+
+.pp-github-settings .pp-project-form > :is(label, .hint),
+.pp-github-settings .pp-project-card > .hint,
+.pp-github-settings .pp-project-feedback > .hint {
+  margin: 0;
+}
+
+.pp-github-settings .pp-project-feedback:empty {
+  display: none;
+}
+
+.pp-github-settings :is(.pp-project-files, .pp-project-cards, .pp-project-selected) {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.pp-github-settings .pp-project-cards {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pp-github-settings .pp-project-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+
+.pp-github-settings .pp-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pp-github-settings .pp-project-actions > button,
+.pp-github-settings .pp-project-file > button,
+.pp-github-settings .pp-project-selected li > button {
+  flex: 0 0 auto;
+}
+
+.pp-github-settings .pp-project-actions > .pp-project-confirm {
+  flex: 1 0 100%;
+}
+
+.pp-github-settings :is(.pp-project-path, .pp-project-files button, .pp-project-file span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-github-settings .pp-project-error {
+  color: var(--danger);
+}
+
+.pp-github-settings .pp-project-files {
+  max-height: 16rem;
+  overflow-y: auto;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+
+.pp-github-settings :is(.pp-project-files, .pp-project-selected) li {
+  padding-block: var(--space-2);
+}
+
+.pp-github-settings :is(.pp-project-files, .pp-project-selected) li + li {
+  border-top: 1px solid var(--border-soft);
+}
+
+.pp-github-settings :is(.pp-project-file, .pp-project-selected li) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.pp-github-settings .pp-project-file label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.pp-github-settings .pp-project-file input {
+  flex: 0 0 auto;
+}
+
+.pp-github-settings .pp-project-preview pre {
+  max-height: 15rem;
+  max-width: 100%;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-xs);
+}

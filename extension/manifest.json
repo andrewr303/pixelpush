@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pixelpush",
-  "description": "Inspect and tweak any page, audit its design, or capture an element and file it to Linear, with your own AI model.",
+  "description": "Inspect, audit, and capture web pages. File issues to Linear or GitHub with help from your own AI model.",
   "version": "2.1.0",
   "minimum_chrome_version": "116",
   "homepage_url": "https://github.com/andrewr303/pixelpush",
@@ -37,19 +37,19 @@
       "suggested_key": {
         "default": "Alt+Shift+E"
       },
-      "description": "Capture an element for Linear"
+      "description": "Capture an element for an issue"
     },
     "capture-area": {
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Capture an area for Linear"
+      "description": "Capture an area for an issue"
     },
     "capture-window": {
       "suggested_key": {
         "default": "Alt+Shift+W"
       },
-      "description": "Capture the full window for Linear"
+      "description": "Capture the full window for an issue"
     }
   },
   "permissions": [

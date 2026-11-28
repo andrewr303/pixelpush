@@ -68,7 +68,7 @@ In words: the side panel talks to the page directly through `chrome.tabs.sendMes
 What lives in the panel, as far as the bundle shows:
 
 - **State for the inspected tab.** The element tree, the selected element's computed styles, page colours and tokens, audit findings and the edit store (see [Data model](#data-model)). All of it is in memory. The panel does not persist edits.
-- **The Linear client.** GraphQL queries and the `issueCreate` mutation, run with `fetch` from the panel (see [Linear](linear.md)).
+- **The Linear client.** `extension/linear/connection.js` handles credential validation, workspace storage, scoped GraphQL requests and caches for the panel and capture composer. Each operation receives a workspace ID and credential revision. See [Linear](linear.md).
 - **The AI front end.** It builds the context pack, asks for confirmation the first time you use a provider kind (the audit review has its own confirmation, stored as `<kind>:audit-page`), sends `AI_COMPLETE` to the service worker and validates what comes back (see [AI providers](ai-providers.md)). For the audit review it also asks the page for a digest first and checks every AI-added finding against that digest before showing it (see [Flow: AI design review of the audit](#flow-ai-design-review-of-the-audit)).
 - **The capture formatter.** It turns edits, notes and selected audit findings into the issue title and Markdown body, and into the CSS and Tailwind copy formats.
 
@@ -491,10 +491,11 @@ Each element node has `nodeId`, `tag`, `id` (with a leading `#`), `classes` (wit
 | `sync` | `disabledRules`, `lineLengthMode`, `spotlightBlur`, `autoScroll` | Audit settings, stored at the top level |
 | `local` | `pixelpushAiSecret:<providerId>` | One AI API key per provider |
 | `local` | `linearAuth` | Linear workspaces and credentials |
-| `local` | `linearTeams_<orgId>` | Cached Linear teams, with a timestamp |
+| `local` | `linearTeams_<orgId>` | Cached panel team metadata, with timestamps and the credential revision |
 | `local` | `reviewPrompt` | State of the GitHub star prompt |
 | `local` | `pixelpushLightField` | Whether the optional background glow is on |
-| `local` | `pixelpushCaptureLinear_<orgId>`, `pixelpushCaptureFields`, `pixelpushCaptureModel`, `pixelpushCaptureConsent` | Quick capture: cached team fields, the last team and project, the AI model choice and AI confirmations |
+| `local` | `pixelpushCaptureLinear_<orgId>`, `pixelpushCaptureFields_<orgId>` | Quick capture team field cache and the last filed team and project for each workspace |
+| `local` | `pixelpushFiling:<setting>`, `pixelpushCaptureModel`, `pixelpushCaptureConsent` | Filing defaults, the capture AI model choice and AI confirmations |
 | IndexedDB (worker) | `pixelpush-capture` | Quick capture: one record per open capture (screenshot, details, draft), kept until filed, discarded or 12 hours old |
 
 [Privacy and permissions](privacy-and-permissions.md#what-is-stored-and-where) explains each one, including one caveat about the synced provider list.

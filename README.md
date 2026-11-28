@@ -155,14 +155,15 @@ you can send through an AI rewrite before it is filed to Linear.
 
 ## Connect Linear
 
-Pixelpush files issues with a Linear personal API key. Everything else works without one.
+Pixelpush files issues using a personal API key for each connected Linear workspace.
 
-1. In Linear, open **Settings → API** and create a personal API key (it starts with `lin_api_`).
-2. In Pixelpush, open **Issue → Connect Linear** and paste the key.
+1. In Linear, open **Settings → Account → Security & Access** and create a personal API key.
+2. In Pixelpush, open **Settings → Linear workspaces → Add workspace** and paste the key.
+3. Repeat for each workspace. Use the panel’s workspace dropdown to switch, or choose a destination in the capture composer.
 
-The key stays in this Chrome profile's local extension storage and carries your full Linear
-permissions, so treat it like a password. Linear sign-in through OAuth is not configured in
-this build.
+Keys stay in this Chrome profile’s local extension storage. Treat them like passwords.
+
+To file to GitHub, open **Settings → GitHub**. You can link production and local development URLs to GitHub repositories or read-only local folders, browse source files, and select files for AI context. See [GitHub issues and linked repositories](docs/github.md).
 
 Pixelpush treats `localhost`, `127.0.0.1` and `[::1]` as your own app. Add your production
 and staging hosts under **Settings → App origins**. A capture from any other host asks you

@@ -11,6 +11,10 @@ import { menuKey, outsidePointer, close as closeMenu } from "./field-menu.js"
 import { exportImage, blobToDataUrl, undo, redo, COLORS } from "./markup.js"
 import { metaOf } from "./fields.js"
 import * as linear from "./linear.js"
+import { connectionScope, emptyConnections, lastFieldsKey, saveLastFields, watchConnections } from "../linear/connection.js"
+import { filingDefaults, readFilingSettings } from "../linear/filing-settings.js"
+import { createGitHubIssue } from "../github/client.js"
+import { getProjects, loadProjectContext, matchProject, PROJECTS_STORAGE_KEY } from "../github/projects.js"
 
 const captureId = new URLSearchParams(location.search).get("id") || ""
 const root = document.getElementById("app")
@@ -25,7 +29,9 @@ const ctx = {
   thumb: "",
   liveAnchor: null,
   mac: /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform),
-  linear: { status: "loading", ws: null, teams: [], meta: {}, error: "" },
+  linear: { status: "loading", ws: null, teams: [], meta: {}, error: "", connections: emptyConnections },
+  project: null,
+  includeRepoContext: false,
   ai: { info: null },
   ui: { menu: null, menuActive: 0, busy: false, phase: "", error: null, consent: null, drawing: null, growOrigin: "", fatal: "" },
   focusNext: null,
@@ -156,46 +162,88 @@ function loadImage(src) {
 }
 
 // ------------------------------------------------------------------ Linear
-async function loadLinear() {
-  ctx.linear.status = "loading"
-  ctx.linear.error = ""
-  render()
-  const ws = await linear.workspace()
-  if (!ws) {
-    ctx.linear.status = "off"
-    return render()
+let linearRequest = 0
+
+function selectedWorkspace() {
+  const { activeOrgId, workspaces } = ctx.linear.connections
+  return workspaces.find((ws) => ws.orgId === (ctx.draft.workspaceId ?? activeOrgId)) ?? null
+}
+
+function syncLinear() {
+  const ws = selectedWorkspace()
+  if (!linearRequest || connectionScope(ws) !== connectionScope(ctx.linear.ws)) {
+    loadLinear()
+  } else {
+    render()
   }
-  ctx.linear.ws = ws
-  try {
-    ctx.linear.teams = await linear.teams(ws)
-    const last = (await chrome.storage.local.get("pixelpushCaptureFields")).pixelpushCaptureFields || {}
-    let teamId = ctx.draft.fields.teamId
-    const fresh = !ctx.linear.teams.some((t) => t.id === teamId)
-    if (fresh) teamId = ctx.linear.teams.find((t) => t.id === last.teamId)?.id || ctx.linear.teams[0]?.id || null
-    if (teamId) await selectTeam(teamId, { keep: !fresh, lastProject: fresh && teamId === last.teamId ? last.projectId : null })
-    ctx.linear.status = "ready"
-  } catch (err) {
-    ctx.linear.status = "error"
-    ctx.linear.error = err.message
-  }
+}
+
+function linearLoadError(ticket, error) {
+  if (ticket !== linearRequest) return
+  ctx.linear.status = "error"
+  ctx.linear.error = error.message
   render()
 }
 
-async function selectTeam(teamId, { keep = false, lastProject = null } = {}) {
+async function loadLinear({ fresh = false } = {}) {
+  const ticket = ++linearRequest
+  const ws = selectedWorkspace()
+  Object.assign(ctx.linear, { ws, teams: [], meta: {}, status: "loading", error: "" })
+  closeMenu(ctx, false)
+  if (!ws) {
+    ctx.linear.status = ctx.draft.workspaceId ? "error" : "off"
+    if (ctx.draft.workspaceId) ctx.linear.error = "This workspace was disconnected. Choose another workspace or reconnect it in Settings."
+    return render()
+  }
+  if (!ctx.draft.workspaceId) update((d) => { d.workspaceId = ws.orgId })
+  else render()
+  try {
+    const key = lastFieldsKey(ws.orgId)
+    const [teams, stored] = await Promise.all([
+      linear.teams(ws, fresh),
+      chrome.storage.local.get([key, "pixelpushCaptureFields"])
+    ])
+    if (ticket !== linearRequest) return
+    ctx.linear.teams = teams
+    const last = stored[key] || (ws.revision === null ? stored.pixelpushCaptureFields : null) || {}
+    const currentTeam = ctx.draft.fields.teamId
+    const keep = teams.some((team) => team.id === currentTeam)
+    const teamId = keep ? currentTeam : teams.find((team) => team.id === last.teamId)?.id || teams[0]?.id || null
+    await selectTeam(teamId, { ticket, keep, lastProject: !keep && teamId === last.teamId ? last.projectId : null, fresh })
+  } catch (error) {
+    linearLoadError(ticket, error)
+  }
+}
+
+async function selectTeam(teamId, { ticket = ++linearRequest, keep = false, lastProject = null, fresh = false } = {}) {
+  ctx.linear.status = "loading"
+  ctx.linear.error = ""
+  const ws = ctx.linear.ws
   update((d) => {
+    if (!keep) resetTeamFields(d)
     d.fields.teamId = teamId
   })
-  const meta = await linear.teamMeta(ctx.linear.ws, teamId)
-  ctx.linear.meta[teamId] = meta
-  if (ctx.draft.fields.teamId !== teamId) return
-  update((d) => {
-    const f = d.fields
-    if (!keep || !meta.states.some((s) => s.id === f.stateId)) f.stateId = meta.defaultStateId
-    if (lastProject && meta.projects.some((p) => p.id === lastProject)) f.projectId = lastProject
-    if (!meta.projects.some((p) => p.id === f.projectId)) f.projectId = null
-    if (!meta.members.some((m) => m.id === f.assigneeId)) f.assigneeId = null
-    f.labelIds = f.labelIds.filter((id) => meta.labels.some((l) => l.id === id))
-  })
+  try {
+    const meta = teamId ? await linear.teamMeta(ws, teamId, fresh) : null
+    if (ticket !== linearRequest) return
+    ctx.linear.status = "ready"
+    if (!meta) return render()
+    ctx.linear.meta[teamId] = meta
+    update((d) => {
+      const f = d.fields
+      if (!meta.states.some((s) => s.id === f.stateId)) f.stateId = meta.defaultStateId
+      if (lastProject && meta.projects.some((p) => p.id === lastProject)) f.projectId = lastProject
+      if (!meta.projects.some((p) => p.id === f.projectId)) f.projectId = null
+      if (!meta.members.some((m) => m.id === f.assigneeId)) f.assigneeId = null
+      f.labelIds = f.labelIds.filter((id) => meta.labels.some((l) => l.id === id))
+    })
+  } catch (error) {
+    linearLoadError(ticket, error)
+  }
+}
+
+function resetTeamFields(draft) {
+  Object.assign(draft.fields, { teamId: null, projectId: null, stateId: null, assigneeId: null, labelIds: [] })
 }
 
 // ---------------------------------------------------------------------- AI
@@ -224,6 +272,17 @@ async function runAi(where) {
     dr.ai.steps = []
     dr.ai.step = 0
   })
+  let repoFiles = []
+  if (ctx.includeRepoContext && ctx.project?.contextPaths.length) {
+    try {
+      repoFiles = await loadProjectContext(ctx.project)
+    } catch (error) {
+      return update((dr) => {
+        dr.ai.status = dr.ai.label ? "done" : "idle"
+        dr.ai.error = error.message
+      })
+    }
+  }
   let image = null
   if (d.include.shot) {
     try {
@@ -238,12 +297,13 @@ async function runAi(where) {
     title: d.title,
     body: d.body,
     image,
+    repoFiles,
     console: d.include.con ? includedConsole(d, ctx.cap) : [],
     network: d.include.net ? includedNetwork(d, ctx.cap) : [],
     linear: {
       priorities: PRIORITIES,
-      labels: (meta?.labels || []).map((l) => l.name).slice(0, 80),
-      assignees: (meta?.members || []).map((m) => m.name).slice(0, 80)
+      labels: (d.destination === "github" ? [] : meta?.labels || []).map((l) => l.name).slice(0, 80),
+      assignees: (d.destination === "github" ? [] : meta?.members || []).map((m) => m.name).slice(0, 80)
     }
   })
   if (!res?.ok) {
@@ -295,8 +355,8 @@ function fileName(kind) {
 }
 
 async function create() {
-  const d = ctx.draft
-  if (ctx.ui.busy || d.view === "created") return
+  if (ctx.ui.busy || ctx.draft.view === "created") return
+  const d = structuredClone(ctx.draft)
   closeMenu(ctx, false)
   ctx.ui.error = null
   if (!d.title.trim()) {
@@ -304,11 +364,13 @@ async function create() {
     ctx.focusNext = "title"
     return render()
   }
+  if (d.destination === "github") return createGitHubCapture(d)
   if (ctx.linear.status === "off") {
-    ctx.ui.error = { text: "Linear is not connected. Add a personal API key on the side panel’s Issue tab.", action: { label: "Open side panel", run: openPanel } }
+    ctx.ui.error = { text: "Linear is not connected. Add a workspace in the side panel’s Settings.", action: { label: "Open side panel", run: openPanel } }
     return render()
   }
-  if (!ctx.linear.ws || !d.fields.teamId) {
+  if (ctx.linear.status === "error") return render()
+  if (ctx.linear.status !== "ready" || !d.fields.teamId || !metaOf(ctx)) {
     ctx.ui.error = { text: ctx.linear.status === "loading" ? "Linear is still loading. Try again in a moment." : "Pick a team first." }
     return render()
   }
@@ -317,12 +379,14 @@ async function create() {
   render()
   try {
     const ws = ctx.linear.ws
+    const cap = ctx.cap
+    const capture = { ...ctx, draft: d }
     const assets = {}
     if (d.include.shot) {
-      const frame = d.framing === "full" ? ctx.cap.full : ctx.cap.crop
-      assets.crop = await linear.uploadImage(ws, await exportImage(ctx, frame), fileName(""))
-      if (d.include.full && d.framing !== "full" && ctx.cap.kind !== "window") {
-        assets.full = await linear.uploadImage(ws, await exportImage(ctx, ctx.cap.full), fileName("full-window"))
+      const frame = d.framing === "full" ? cap.full : cap.crop
+      assets.crop = await linear.uploadImage(ws, await exportImage(capture, frame), fileName(""))
+      if (d.include.full && d.framing !== "full" && cap.kind !== "window") {
+        assets.full = await linear.uploadImage(ws, await exportImage(capture, cap.full), fileName("full-window"))
       }
     }
     ctx.ui.phase = "Creating issue…"
@@ -331,7 +395,7 @@ async function create() {
     const input = {
       teamId: f.teamId,
       title: d.title.trim(),
-      description: buildDescription(d, ctx.cap, assets, d.ai.status === "done" ? d.ai.label : null),
+      description: buildDescription(d, cap, assets, d.ai.status === "done" ? d.ai.label : null),
       priority: f.priority || 0,
       ...(f.projectId ? { projectId: f.projectId } : {}),
       ...(f.stateId ? { stateId: f.stateId } : {}),
@@ -339,27 +403,72 @@ async function create() {
       ...(f.labelIds.length ? { labelIds: f.labelIds } : {})
     }
     const issue = await linear.createIssue(ws, input)
-    if (ctx.cap.page.url) linear.attachLink(ws, issue.id, ctx.cap.page.url, ctx.cap.page.title || ctx.cap.where)
-    chrome.storage.local.set({ pixelpushCaptureFields: { teamId: f.teamId, projectId: f.projectId } })
+    if (cap.page.url) linear.attachLink(ws, issue.id, cap.page.url, cap.page.title || cap.where)
+    saveLastFields(ws, { teamId: f.teamId, projectId: f.projectId }).catch(() => {})
     ctx.ui.busy = false
     ctx.ui.phase = ""
-    update((dr) => {
-      dr.view = "created"
-      dr.created = {
-        identifier: issue.identifier,
-        url: issue.url,
-        team: issue.team?.name || ctx.linear.teams.find((t) => t.id === f.teamId)?.name || "Linear",
-        title: issue.title
-      }
-    })
+    ctx.draft.view = "created"
+    ctx.draft.created = {
+      identifier: issue.identifier,
+      url: issue.url,
+      team: issue.team?.name || ctx.linear.teams.find((t) => t.id === f.teamId)?.name || ws.name,
+      title: issue.title
+    }
+    clearTimeout(saveTimer)
+    send("save-draft", { draft: ctx.draft })
     ctx.focusNext = "open-linear"
     render()
   } catch (err) {
     ctx.ui.busy = false
     ctx.ui.phase = ""
-    ctx.ui.error = { text: `Could not create the issue. ${err?.message || err}`, action: { label: "Retry", run: create } }
+    ctx.ui.error = { text: `Could not create the issue. ${err?.message || err}` }
+    syncLinear()
+  }
+}
+
+async function createGitHubCapture(draft) {
+  const project = ctx.project
+  if (project?.kind !== "github" || !project.target) {
+    ctx.ui.error = { text: "Link this site to a GitHub repository in Pixelpush Settings.", action: { label: "Open side panel", run: openPanel } }
+    return render()
+  }
+  ctx.ui.busy = true
+  ctx.ui.phase = "Creating GitHub issue…"
+  render()
+  try {
+    const issue = await createGitHubIssue(project.target, {
+      title: draft.title.trim(),
+      body: buildDescription(draft, ctx.cap, {}, draft.ai.status === "done" ? draft.ai.label : null)
+    })
+    ctx.draft.view = "created"
+    ctx.draft.created = {
+      provider: "github",
+      identifier: `#${issue.number}`,
+      url: issue.url,
+      team: `${project.target.owner}/${project.target.repo}`,
+      title: issue.title
+    }
+    clearTimeout(saveTimer)
+    send("save-draft", { draft: ctx.draft })
+    ctx.focusNext = "open-linear"
+  } catch (error) {
+    ctx.ui.error = { text: error.message }
+  } finally {
+    ctx.ui.busy = false
+    ctx.ui.phase = ""
     render()
   }
+}
+
+let projectRequest = 0
+
+async function refreshProject() {
+  const ticket = ++projectRequest
+  const project = await getProjects().then((projects) => matchProject(ctx.cap.page.url, projects)).catch(() => null)
+  if (projectRequest !== ticket) return
+  if (JSON.stringify(ctx.project) !== JSON.stringify(project)) ctx.includeRepoContext = false
+  ctx.project = project
+  render()
 }
 
 function openPanel() {
@@ -414,13 +523,33 @@ ctx.actions = {
   create,
   newCapture: () => send("new", { mode: ctx.rec?.mode }),
   openLinear() {
-    const url = ctx.draft.created?.url
-    if (url && /^https:\/\/linear\.app\//.test(url)) chrome.tabs.create({ url, active: true })
+    const { url, provider } = ctx.draft.created ?? {}
+    const allowed = provider === "github" ? /^https:\/\/github\.com\// : /^https:\/\/linear\.app\//
+    if (url && allowed.test(url)) chrome.tabs.create({ url, active: true })
+  },
+  setDestination(destination) {
+    if (ctx.ui.busy || destination === "github" && ctx.project?.kind !== "github") return
+    ctx.ui.error = null
+    update((draft) => { draft.destination = destination })
+  },
+  toggleRepoContext() {
+    if (ctx.draft.ai.status === "busy") return
+    ctx.includeRepoContext = !ctx.includeRepoContext
+    render()
   },
   openPanel,
-  reloadLinear: () => loadLinear(),
+  reloadLinear: () => loadLinear({ fresh: true }),
+  setWorkspace(id) {
+    if (ctx.ui.busy || id === ctx.draft.workspaceId || !ctx.linear.connections.workspaces.some((ws) => ws.orgId === id)) return
+    ctx.ui.error = null
+    ctx.draft.workspaceId = id
+    ctx.draft.ai.suggest = null
+    resetTeamFields(ctx.draft)
+    save()
+    loadLinear()
+  },
   setTeam: (id) => {
-    if (id !== ctx.draft.fields.teamId) selectTeam(id).catch((err) => ((ctx.linear.error = err.message), (ctx.linear.status = "error"), render()))
+    if (!ctx.ui.busy && id !== ctx.draft.fields.teamId) selectTeam(id)
   },
   setField: (key, value) => update((d) => (d.fields[key] = value)),
   toggleLabel: (id) =>
@@ -587,7 +716,7 @@ async function boot() {
   ctx.rec = res.record
   ctx.cap = derive(ctx.rec)
   ctx.liveAnchor = ctx.rec.anchor
-  const base = defaultDraft(ctx.cap)
+  const base = defaultDraft(ctx.cap, await readFilingSettings().catch(() => filingDefaults))
   const saved = ctx.rec.draft
   ctx.draft = saved && saved.v === base.v ? { ...base, ...saved, ai: { ...base.ai, ...saved.ai }, markup: { ...base.markup, ...saved.markup } } : base
   if (ctx.draft.ai.status === "busy") ctx.draft.ai.status = ctx.draft.ai.label ? "done" : "idle"
@@ -600,7 +729,16 @@ async function boot() {
   ctx.focusNext = ctx.draft.view === "created" ? "open-linear" : "title"
   render()
   makeThumb()
-  loadLinear()
+  if (ctx.draft.view !== "created") watchConnections((connections) => {
+    ctx.linear.connections = connections
+    if (!ctx.ui.busy && ctx.draft.view !== "created") syncLinear()
+  }, (error) => linearLoadError(linearRequest, error))
+  if (ctx.draft.view !== "created") {
+    refreshProject()
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[PROJECTS_STORAGE_KEY]) refreshProject()
+    })
+  }
   loadAi()
 }
 

@@ -5,7 +5,7 @@ How to run, check, change and package Pixelpush from this repository.
 **Docs:** [Home](README.md) · [Getting started](getting-started.md) · [Features](features.md) · [Audit](audit.md) · [AI providers](ai-providers.md) · [Linear](linear.md) · [Privacy and permissions](privacy-and-permissions.md) · [Architecture](architecture.md) · **Development** · [Design system](DESIGN.md)
 
 > [!NOTE]
-> The `extension/` folder is the complete extension, exactly as Chrome loads it. There is no build step and no test suite. The side panel, the page inspector, the audit bridge and the service worker are compiled, minified bundles with no source tree in this repository; read [Architecture](architecture.md#what-is-source-and-what-is-compiled) before you edit one.
+> The `extension/` folder is the complete extension, exactly as Chrome loads it. There is no build step. The side panel, the page inspector, the audit bridge and part of the service worker are compiled bundles with no original source tree in this repository. Read [Architecture](architecture.md#what-is-source-and-what-is-compiled) before editing a bundle.
 
 ## Requirements
 
@@ -30,7 +30,7 @@ Then load the extension in Chrome (see [Load it unpacked](#load-it-unpacked-and-
 
 | Script | Runs | What it does | Writes files? |
 | --- | --- | --- | --- |
-| `npm run verify` | `node scripts/verify.mjs && node scripts/contracts.mjs && node scripts/contrast.mjs` | Static checks on the unpacked extension, the cross-file contract check, then the colour-contrast check. Stops at the first failing step | No |
+| `npm run verify` | Extension checks, cross-file contracts, Linear storage and routing tests, and colour-contrast checks. Stops at the first failing step | No |
 | `npm run package` | `npm run verify && node scripts/package.mjs` | Runs `verify`, then writes `dist/pixelpush-<version>.zip` | `dist/` |
 | `npm run preview` | `node tools/preview/serve.mjs` | Serves the side panel in a normal browser tab with stubbed `chrome.*` APIs | No |
 | `npm run icons` | `node scripts/icons.mjs` | Re-renders `extension/icons/icon-{16,32,48,128}.png` from `brand/icon.svg` | `extension/icons/` |

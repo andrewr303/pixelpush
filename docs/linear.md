@@ -1,6 +1,6 @@
 # Linear
 
-Connect Pixelpush to Linear with a personal API key, then file your edits and audit findings as issues.
+Connect your Linear workspaces with personal API keys, then file your edits, captures and audit findings as issues.
 
 **Docs:** [Home](README.md) · [Getting started](getting-started.md) · [Features](features.md) · [Audit](audit.md) · [AI providers](ai-providers.md) · **Linear** · [Privacy and permissions](privacy-and-permissions.md) · [Architecture](architecture.md) · [Development](development.md) · [Design system](DESIGN.md)
 
@@ -13,38 +13,36 @@ Pixelpush talks to Linear's GraphQL API at `https://api.linear.app/graphql`, fro
 
 ## Create a personal API key
 
-1. In Linear, open **Settings → API** (the panel links to `https://linear.app/settings/api`).
-2. Create a personal API key and copy it.
+1. In the Linear workspace you want to connect, open **Settings → Account → Security & Access**.
+2. Create a personal API key with permission to read the teams you use and create issues. Quick capture also needs permission to upload files and attach links. [Linear API key documentation](https://linear.app/docs/api-and-webhooks#api-keys)
 
 > [!WARNING]
-> A personal API key carries your full Linear permissions. Pixelpush only uses it to read your workspace, teams and issues and to create issues, but the key itself is not limited to that. Treat it like a password.
+> Treat each key like a password. Its permissions and team access depend on how it was created in Linear.
 
 ## Connect
 
-1. Open the **Issue** tab. Until you connect, it shows **Connect Linear** with the note `Needed before an issue can be filed.`
-2. Paste the key into **Personal API key** and press **Connect** (or <kbd>Enter</kbd>).
+1. Open **Settings → Linear workspaces → Add workspace**. The **Issue** tab also offers **Connect Linear** when there are no saved workspaces.
+2. Paste the key into **Personal API key** and press **Connect workspace** (or <kbd>Enter</kbd>).
 
 ```mermaid
 sequenceDiagram
   participant P as Pixelpush panel
   participant S as Extension storage
   participant L as Linear GraphQL API
-  P->>L: organization query, key sent as the Authorization header
-  L-->>P: workspace id and name
-  P->>S: save key, workspace id and name in local storage
+  P->>L: organization and viewer query with the key in the Authorization header
+  L-->>P: workspace id, workspace name and account name
+  P->>S: save the connection in local storage
   P->>L: teams query, cached for five minutes
   L-->>P: teams and their projects
   P->>L: issueCreate mutation when you file
   L-->>P: identifier and URL
 ```
 
-*In words: connecting sends one query that returns your workspace's id and name. If Linear accepts the key, Pixelpush saves it locally, then loads your teams. Filing later sends one `issueCreate` mutation.*
-
 Checks and results:
 
-- The field is a password input. If what you typed does not match `lin_api_` followed by letters and digits, it shows `Linear personal keys start with lin_api_.`
-- While the request runs the button reads `Connecting…`.
-- On success the send bar changes to `Linear · <workspace name>`, the header gains a **Linear workspace** dropdown, and the Issue tab becomes the composer.
+- The field is a password input. Pixelpush checks the `lin_api_` format and verifies the workspace before saving.
+- While the request runs the button reads `Checking key…`.
+- The first saved workspace becomes active. The header shows a **Linear workspace** dropdown and the Issue tab opens the active workspace’s composer.
 - If Linear refuses the key you see `Linear rejected the credential`. Other failures show Linear's own message. See [Common errors](#common-errors).
 
 Pixelpush trims the key and sends it as the value of the `Authorization` header, without a `Bearer` prefix.
@@ -53,15 +51,20 @@ Pixelpush trims the key and sends it as the value of the `Authorization` header,
 
 | Item | Where | Synced? |
 | --- | --- | --- |
-| Personal API key, workspace id and name | `chrome.storage.local`, entry `linearAuth` | No. It stays in this Chrome profile on this device. |
-| Team and project list | `chrome.storage.local`, entry `linearTeams_<workspace id>`. Reused for five minutes. After that the cached list is shown while a fresh copy is fetched in the background. | No. |
+| Personal API key, workspace id and name, account name | `chrome.storage.local`, entry `linearAuth` | No. It stays in this Chrome profile on this device. |
+| Team and project list | `chrome.storage.local`, entry `linearTeams_<workspace id>`. Reused for five minutes per credential. After that Pixelpush fetches a fresh list. If Linear is temporarily unavailable, it can use the cached list. | No. |
 
 > [!IMPORTANT]
-> The key is saved as plain text in extension storage. Pixelpush does not encrypt it, and the key is only ever sent to `api.linear.app`. **Disconnect**, next to `Linear · <workspace>` at the top of the Issue tab, removes the active workspace and its key from `linearAuth` (the cached team list stays until it expires). There is no **Replace key** control: disconnect, then connect again with the new key.
+> Keys are stored as plain text in local extension storage. Pixelpush sends them to `api.linear.app`. To revoke a key, use Linear’s Security & Access settings.
 
 ## Workspaces
 
-Pixelpush stores each connected workspace by its Linear organization id and remembers which one is active. The header shows a **Linear workspace** dropdown whenever at least one workspace is stored, and the send bar names the active one. In this build the panel only offers the connect form when no workspace is stored, so the dropdown will normally list a single workspace.
+- **Add workspace** saves one key per Linear workspace. Previously connected workspaces are available automatically.
+- **Make active** or the panel’s **Linear workspace** dropdown changes the destination for side-panel issues and the starting workspace for new captures.
+- **Replace key** verifies the new key belongs to the same workspace before saving it and clearing its team and project caches.
+- **Remove** deletes that workspace’s local key, cached metadata and remembered capture fields. If it was active, the next saved workspace becomes active.
+
+Under **Settings → Filing defaults**, set the initial priority for side-panel issues and quick captures separately. You can also choose whether new quick captures include a second full-window screenshot, console logs and failed requests. The capture composer lets you change those defaults for an individual issue.
 
 ## Compose and file an issue
 
@@ -79,7 +82,7 @@ Build a draft first: on **Changes** or **Design** press **Create Linear issue**,
 | **Description / Notes** | Markdown. Pre-filled from your draft, and editable. |
 | **Team** | Required. The first team is selected once your teams load. |
 | **Project** | `No project`, or one of the selected team's projects. It resets when you change team. |
-| **Priority** | Urgent, High, Medium, Low or No priority. Defaults to Medium. |
+| **Priority** | Urgent, High, Medium, Low or No priority. Starts at Medium unless changed in **Filing defaults**. |
 | Attached element | A read-only chip with the selected element's selector path. |
 
 **Status.** There is no status field. Pixelpush sends the team, title, priority, description and (if chosen) the project. It does not send a status, labels, assignee or cycle, so Linear applies whatever it would for a new issue. The **All / Active / Backlog / Done** buttons further down only filter the list of existing issues.
@@ -93,7 +96,7 @@ Build a draft first: on **Changes** or **Design** press **Create Linear issue**,
 
 ## Quick capture
 
-[Quick capture](features.md#quick-capture) files issues from a composer over the page instead of the Issue tab, with the same connected workspace and key. It differs from the Issue tab in what it sends:
+[Quick capture](features.md#quick-capture) starts in the active workspace. Choose another workspace from the quick view or full composer to change the destination for that draft. Capture keeps its workspace when the panel switches elsewhere. Switching a capture’s workspace resets its team-specific fields.
 
 - **Fields.** Team, project, status, priority, assignee and labels, all loaded from the selected team (workflow states in Linear's order, active projects, active members, the team's labels and workspace labels). The status defaults to the team's default state.
 - **Screenshot.** The screenshot is uploaded with Linear's `fileUpload` mutation and embedded in the description, and the full window is uploaded as a second image when **Attach full window** is on.
@@ -185,13 +188,13 @@ You will not see either message in normal use. They are listed so you can recogn
 | Linear's own message | Connect, loading, filing | The first error Linear returned, shown as is. |
 | `Linear rejected the credential (401)` or `(403)` | Loading teams or issues, filing | The saved key no longer works. |
 | `Not connected to Linear` | Loading, filing | No saved credential for the active workspace. |
-| `Linear returned a non-JSON response (<status>)` | Loading, filing | The reply was not JSON, for example a proxy page. While connecting, the browser's own JSON parse error is shown instead. |
+| `Linear returned a non-JSON response (<status>)` | Connect, loading, filing | The reply could not be read as JSON, for example when a proxy returns an HTML page. |
 | `Linear returned <status>` | Loading, filing | A non-success HTTP status with no GraphQL error body. |
 | `Linear returned no data` | Loading, filing | The reply was JSON without `data`. |
 | `Linear declined to create the issue` | Filing | The mutation did not report success or returned no issue. |
 | `Pick a team before filing the issue` | Filing | No team is selected, for example while teams are still loading. |
 | `Acknowledge the third-party host before filing` | Filing | The third-party checkbox is not ticked. |
-| `Failed to fetch` (or another browser message) | Any request | The network request itself failed. Pixelpush shows the browser's message. |
+| `Could not reach Linear` or `Linear took too long to respond` | Any GraphQL request | The request failed to connect or exceeded its timeout. |
 | `Could not load issues` | Issue list | The list request failed. The line below shows why. |
 
 A GraphQL error whose message mentions authentication, an unauthorized or invalid token, or an access token is treated as an auth failure and shown with Linear's wording.

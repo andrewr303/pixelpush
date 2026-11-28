@@ -110,7 +110,7 @@ body > main > h1#title {
 
 Filing is two steps: build a draft, then create the issue.
 
-1. **Connect Linear once.** Open the **Issue** tab, paste a personal API key (it starts with `lin_api_`) and press **Connect**. [Linear](linear.md) walks through creating the key and explains where it is stored.
+1. **Connect a Linear workspace.** Open **Settings → Linear workspaces → Add workspace** and paste that workspace’s personal API key. Repeat for any other workspace you use. See [Linear setup](linear.md).
 2. **Build a draft.** Go back to **Changes** (or **Design**) and press **Create Linear issue** in the send bar, or press **Draft from changes** in the Issue composer. This does not file anything yet. It writes a title and description from your edits and notes, then switches to the **Issue** tab.
 3. **Review and file.** Check the title and description, pick a **Team**, optionally a **Project**, set a **Priority**, and press **Create Linear issue** in the composer footer. When it succeeds you get a toast such as `Created <identifier>` and a link to open the issue in Linear.
 

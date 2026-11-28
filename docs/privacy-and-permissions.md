@@ -321,12 +321,13 @@ This area stays in the browser profile.
 | Key | Holds |
 | --- | --- |
 | `pixelpushAiSecret:<providerId>` | The AI API key for that provider, as you typed it |
-| `linearAuth` | `{ workspaces, activeOrgId }`. Each workspace holds `orgId`, `name` and a credential `{ kind: "apiKey", accessToken }` that is your Linear key |
-| `linearTeams_<orgId>` | A cached copy of the `teams` query result (team, project and label names, member names and display names, the active cycle) with a timestamp. Once it is older than 5 minutes it is refreshed in the background |
+| `linearAuth` | `{ workspaces, activeOrgId }`. Each connection stores the workspace ID and name, the account name when available, the key and a revision used to invalidate caches on replacement |
+| `linearTeams_<orgId>` | Cached team metadata for the current credential, reused for five minutes |
 | `reviewPrompt` | `successfulSendCount`, `status`, and `snoozedUntil` for the GitHub star prompt |
 | `pixelpushLightField` | `true` when **Settings → Background glow** is on. Missing or `false` means off |
 | `pixelpushCaptureLinear_<orgId>` | Quick capture's cache of team names and, per team, workflow states, projects, member names and labels, with timestamps (5 minutes) |
-| `pixelpushCaptureFields` | The team and project of the last issue you filed with quick capture, used as the next default |
+| `pixelpushCaptureFields_<orgId>` | The team and project of your last quick-capture issue in that workspace, used as the next default |
+| `pixelpushFiling:<setting>` | Initial issue priorities and quick-capture inclusion defaults |
 | `pixelpushCaptureModel` | `fast` or `thorough`: the model choice in the composer's AI tab |
 | `pixelpushCaptureConsent` | Provider kinds you confirmed for **Draft with AI** |
 
@@ -361,7 +362,7 @@ Pixelpush writes to the clipboard when you press a copy button (CSS, Tailwind, a
 | Control which hosts count as yours | Settings, **App origins**. `localhost`, `127.0.0.1` and `[::1]` always count. For any other host, the Issue tab shows a checkbox you must tick before filing, and the AI pack records `appOriginMatch: false`. |
 | Stop the audit from scrolling the page | Audit tab, the **Audit settings** button, then untick **Scroll the page first so lazy-loaded sections are audited**. The contrast check then no longer scrolls text into view either. The setting is saved in `chrome.storage.sync` as `autoScroll`. |
 | Stop the local bridge | Stop the process you started. Pixelpush starts none. |
-| Disconnect Linear | Issue tab, **Disconnect** next to `Linear · <workspace>`. It removes the active workspace and its key from `linearAuth` in `chrome.storage.local`; the cached `linearTeams_<orgId>` entry is left to expire. Revoke the key in Linear (**Settings, API**) as well, which is what actually ends its access. |
+| Disconnect a Linear workspace | **Settings → Linear workspaces → Remove** clears the saved credential and workspace-specific metadata. Revoke the key in Linear’s **Security & Access** settings to end its access. |
 
 **Uninstalling** removes the extension and its storage from the profile. Delete your providers first if you want the keys gone from your own records, and revoke the Linear key in Linear. What Chrome does with the extension's synced data after an uninstall is Chrome's behaviour, and this repository cannot confirm it.
 

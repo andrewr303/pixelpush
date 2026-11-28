@@ -60,6 +60,8 @@ export function options(ctx, key) {
   const meta = metaOf(ctx)
   const a = ctx.actions
   switch (key) {
+    case "workspace":
+      return ctx.linear.connections.workspaces.map((ws) => ({ value: ws.orgId, label: ws.name, pick: () => a.setWorkspace(ws.orgId) }))
     case "team":
       return ctx.linear.teams.map((t) => ({ value: t.id, label: t.name, pick: () => a.setTeam(t.id) }))
     case "project":

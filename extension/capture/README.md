@@ -17,7 +17,7 @@ Readable source for Pixelpush's quick capture: pick an element, an area or the w
 | `fields.js` | Composer | Linear field options and the team tile, avatar and project glyphs |
 | `markup.js` | Composer | The SVG drawing surface and the PNG export (crop or full window, element ring, annotations) |
 | `model.js` | Composer | Display data derived from a capture record, the default draft and the Markdown description |
-| `linear.js` | Composer | Linear GraphQL: teams, team fields, `fileUpload`, `issueCreate`, `attachmentLinkURL`. Reads `linearAuth`; never writes credentials |
+| `linear.js` | Composer | Linear GraphQL: teams, team fields, `fileUpload`, `issueCreate`, `attachmentLinkURL`. Uses the shared connection module for workspace-scoped requests and caching |
 | `dom.js` | Composer, popup | `h()` and `morph()`: a small keyed DOM patcher, so focus, caret and animations survive a re-render |
 | `icons.js` | Composer, popup | Lucide icon paths (ISC) and the priority and workflow-state glyphs |
 
@@ -81,7 +81,7 @@ Menu state, the busy and error banners and the AI confirmation are not part of t
 | Area | Key | Holds |
 | --- | --- | --- |
 | `local` | `pixelpushCaptureLinear_<orgId>` | Teams and per-team fields, five-minute cache |
-| `local` | `pixelpushCaptureFields` | The last team and project filed to |
+| `local` | `pixelpushCaptureFields_<orgId>` | The last team and project filed to in that workspace |
 | `local` | `pixelpushCaptureModel` | `fast` or `thorough` |
 | `local` | `pixelpushCaptureConsent` | Provider kinds confirmed for **Draft with AI** |
 | IndexedDB | `pixelpush-capture` | Capture records |

@@ -1,7 +1,9 @@
 // Capture data for the composer: what a capture record means for display,
 // the default draft, and the Markdown description that goes to Linear.
 
-export const PRIORITIES = ["No priority", "Urgent", "High", "Medium", "Low"]
+import { filingDefaults, issuePriorities as PRIORITIES } from "../linear/filing-settings.js"
+
+export { PRIORITIES }
 
 export const isFailed = (r) => r.s >= 400 || (r.s === 0 && r.note !== "aborted")
 
@@ -123,15 +125,20 @@ export function pageRows(cap) {
   ]
 }
 
-export function defaultDraft(cap) {
+export function defaultDraft(cap, settings = filingDefaults) {
   return {
     v: 1,
     view: "quick",
     tab: "shot",
     title: "",
     body: "",
-    fields: { teamId: null, projectId: null, stateId: null, priority: 0, assigneeId: null, labelIds: [] },
-    include: { shot: true, full: cap.kind !== "window", el: cap.kind !== "window", page: true, con: true, net: true },
+    workspaceId: null,
+    destination: "linear",
+    fields: { teamId: null, projectId: null, stateId: null, priority: settings.capturePriority, assigneeId: null, labelIds: [] },
+    include: {
+      shot: true, full: cap.kind !== "window" && settings.captureFullWindow, el: cap.kind !== "window",
+      page: true, con: settings.captureConsole, net: settings.captureNetwork
+    },
     con: cap.console.map(() => true),
     net: cap.network.map(isFailed),
     framing: cap.kind === "window" ? "full" : "crop",
