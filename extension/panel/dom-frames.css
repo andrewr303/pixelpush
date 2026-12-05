@@ -414,3 +414,10 @@
   background: var(--pp-surface);
   border: 1px solid var(--pp-hairline);
 }
+
+.pp-send-propose {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
