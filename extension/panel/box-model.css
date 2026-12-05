@@ -1,0 +1,188 @@
+/* Interactive nested Box Model editor (Margin / Border / Padding / Content)
+   at the top of Pixelpush's Design Edit panel. Zero backdrop-filter. */
+
+.pp-bm-wrap {
+  margin: 4px 0 8px;
+  padding: 2px 0;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.pp-bm-wrap[data-scrubbing="true"],
+.pp-bm-wrap[data-scrubbing="true"] * {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+
+.pp-bm-ring {
+  position: relative;
+  padding: 25px 36px;
+  border-radius: 7px;
+  text-align: center;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.pp-bm-margin {
+  background: oklch(0.3 0.042 18 / 0.56);
+  border: 1px dashed oklch(0.62 0.055 20 / 0.48);
+}
+
+.pp-bm-border {
+  background: oklch(0.33 0.048 62 / 0.56);
+  border: 1px solid oklch(0.65 0.065 65 / 0.45);
+}
+
+.pp-bm-padding {
+  background: oklch(0.33 0.045 122 / 0.52);
+  border: 1px dashed oklch(0.65 0.065 125 / 0.46);
+}
+
+.pp-bm-content {
+  position: relative;
+  min-height: 54px;
+  padding: 18px 8px 10px;
+  border-radius: 6px;
+  background: oklch(0.36 0.028 242 / 0.68);
+  border: 1px solid oklch(0.65 0.04 245 / 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pp-bm-label {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: oklch(0.84 0.014 290 / 0.72);
+  pointer-events: none;
+  user-select: none;
+}
+
+.pp-bm-cell {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pp-bm-cell[data-side="top"] {
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.pp-bm-cell[data-side="bottom"] {
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.pp-bm-cell[data-side="left"] {
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.pp-bm-cell[data-side="right"] {
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.pp-bm-input {
+  width: 32px;
+  padding: 2px 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pp-text-strong);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  cursor: ew-resize;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.pp-bm-input:hover {
+  background: oklch(0.14 0.02 290 / 0.55);
+  border-color: oklch(0.75 0.06 290 / 0.35);
+}
+
+.pp-bm-input:focus {
+  outline: none;
+  cursor: text;
+  width: 44px;
+  background: var(--pp-field-focus);
+  border-color: var(--pp-focus);
+  box-shadow: 0 0 0 2px var(--pp-focus-halo);
+  position: relative;
+  z-index: 4;
+}
+
+.pp-bm-input[data-edited="true"] {
+  color: var(--pp-amber);
+  font-weight: 700;
+  background: oklch(0.8 0.13 75 / 0.12);
+  border-color: oklch(0.8 0.13 75 / 0.55);
+}
+
+.pp-bm-dims {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--pp-text-strong);
+  line-height: 1.3;
+}
+
+.pp-bm-times {
+  color: oklch(0.85 0.015 290 / 0.8);
+}
+
+.pp-bm-dim-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.pp-bm-dim-btn:hover {
+  background: oklch(0.14 0.02 290 / 0.55);
+  border-color: oklch(0.75 0.06 290 / 0.35);
+}
+
+.pp-bm-dim-btn[data-edited="true"] {
+  color: var(--pp-amber);
+  font-weight: 700;
+}
+
+.pp-bm-dim-input {
+  width: 52px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--pp-focus);
+  background: var(--pp-field-focus);
+  color: var(--pp-text-strong);
+  font-size: 11.5px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--pp-focus-halo);
+}
+
+.pp-bm-dim-input:focus {
+  outline: none;
+}

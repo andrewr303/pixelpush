@@ -1,0 +1,441 @@
+/* Styles for Local CLI Agent connection settings and Send-to-Agent dispatch UI.
+   Matches Pixelpush's Ultraviolet filtered theme (--pp-* tokens, no backdrop-filter). */
+
+.pp-agent-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pp-agent-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-agent-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pp-agent-offline-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--pp-field);
+  border: 1px solid var(--pp-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pp-agent-offline-label {
+  font-size: 12px;
+  color: var(--pp-text-muted);
+  margin: 0;
+}
+
+.pp-agent-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pp-agent-cmd {
+  font-size: 11.5px;
+  color: var(--pp-accent-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-agent-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pp-agent-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pp-agent-inline .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-agent-subhead {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pp-text-muted);
+  margin-bottom: 6px;
+}
+
+.pp-agent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pp-agent-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--pp-hairline);
+  background: var(--pp-surface);
+  color: var(--pp-text-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pp-agent-chip:hover {
+  border-color: var(--pp-field-border-hover);
+  color: var(--pp-text);
+}
+
+.pp-agent-chip[aria-pressed="true"] {
+  background: var(--pp-pressed);
+  color: var(--pp-text-strong);
+  box-shadow: var(--pp-ring-pressed);
+}
+
+.pp-agent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--pp-text-subtle);
+}
+
+.pp-agent-dot[data-ok="true"] {
+  background: var(--pp-jade);
+}
+
+.pp-agent-ok {
+  color: var(--pp-jade);
+}
+
+.pp-agent-mappings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-agent-map-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.pp-agent-map-origin {
+  color: var(--pp-accent-text);
+}
+
+.pp-agent-map-path {
+  color: var(--pp-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Send to Local CLI card in Changes tab */
+.pp-agent-card {
+  margin: 8px 0 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--pp-surface);
+  border: 1px solid var(--pp-hairline);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pp-agent-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pp-agent-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pp-label);
+}
+
+.pp-agent-offline-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pp-text-muted);
+  line-height: 1.45;
+}
+
+.pp-agent-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pp-agent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pp-agent-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-agent-mode-seg {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.pp-agent-cwd-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pp-agent-cwd-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pp-text-muted);
+  flex-shrink: 0;
+}
+
+.pp-agent-cwd-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-agent-prompt {
+  width: 100%;
+  resize: vertical;
+  min-height: 48px;
+  line-height: 1.4;
+}
+
+.pp-agent-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pp-agent-summary-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pp-agent-pill {
+  font-size: 11px;
+  color: var(--pp-text-body);
+  background: var(--pp-well);
+  border: 1px solid var(--pp-hairline);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.pp-agent-send {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* Live job output & diff view */
+.pp-agent-job {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--pp-field);
+  border: 1px solid var(--pp-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pp-agent-job[data-status="done"] {
+  border-color: oklch(0.84 0.11 160 / 0.45);
+}
+
+.pp-agent-job[data-status="error"] {
+  border-color: oklch(0.78 0.125 22 / 0.5);
+}
+
+.pp-agent-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pp-agent-job-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pp-text);
+}
+
+.pp-agent-job-time {
+  font-size: 11px;
+  color: var(--pp-text-subtle);
+}
+
+.pp-agent-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--pp-text-muted);
+}
+
+.pp-agent-step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-agent-job-summary {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pp-text-body);
+  line-height: 1.4;
+}
+
+.pp-agent-files {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-agent-files-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--pp-text-muted);
+}
+
+.pp-agent-files-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-agent-revert-btn {
+  color: var(--pp-coral);
+}
+
+.pp-agent-file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pp-agent-file-chip {
+  font-size: 11px;
+  color: var(--pp-text);
+  background: var(--pp-surface);
+  border: 1px solid var(--pp-hairline);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.pp-diff-add {
+  color: var(--pp-jade);
+}
+
+.pp-diff-del {
+  color: var(--pp-coral);
+}
+
+.pp-agent-diffs {
+  max-height: 200px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pp-agent-diff-pre {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--pp-well);
+  color: var(--pp-text-body);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pp-agent-recent {
+  padding-top: 4px;
+  border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-agent-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.pp-agent-recent-row {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--pp-field);
+  color: var(--pp-text-body);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pp-agent-recent-row:hover {
+  border-color: var(--pp-hairline);
+  color: var(--pp-text);
+}
+
+.pp-agent-recent-agent {
+  color: var(--pp-accent-text);
+}
+
+.pp-agent-recent-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-agent-recent-state[data-status="done"] {
+  color: var(--pp-jade);
+}
+
+.pp-agent-recent-state[data-status="error"] {
+  color: var(--pp-coral);
+}

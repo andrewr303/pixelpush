@@ -14,10 +14,14 @@
   "engines": {
     "node": ">=22.2"
   },
+  "bin": {
+    "pixelpush-bridge": "bridge/server.mjs"
+  },
   "scripts": {
     "verify": "node scripts/verify.mjs && node scripts/contracts.mjs && node --test scripts/*.test.mjs && node scripts/contrast.mjs",
     "package": "npm run verify && node scripts/package.mjs",
     "preview": "node tools/preview/serve.mjs",
+    "bridge": "node bridge/server.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "devDependencies": {
