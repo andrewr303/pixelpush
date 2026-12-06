@@ -35,6 +35,12 @@ if (params.get("demo") === "1") {
   document.head.append(style)
 }
 
+const moduleBase = new URL(src, location.origin)
+code = code.replace(
+  /(\bfrom\s*["'])(\.\.?\/[^"']+)(["'])/g,
+  (_m, pre, rel, post) => `${pre}${new URL(rel, moduleBase).href}${post}`
+)
+
 const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }))
 await import(url)
 document.documentElement.dataset.previewReady = "true"

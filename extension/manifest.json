@@ -80,7 +80,8 @@
       "run_at": "document_idle",
       "js": [
         "content-scripts/audit.js",
-        "content-scripts/inspector.js"
+        "content-scripts/inspector.js",
+        "content-scripts/dom-frames.js"
       ]
     }
   ],

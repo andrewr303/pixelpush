@@ -54,10 +54,11 @@ Error generating stack: `+y.message+`
   let E=!1,z=null,f=null,T=null,D=new Map,Y=null,d1=null,n1=null,I=null,A=null,U=null,N1=null,H1=null;
   const ee=new Map,oe=250;
   const AFS_ALLOWED_PROPS=new Set(["display","flexDirection","justifyContent","alignItems","justifyItems","gap","columnGap","rowGap","flexWrap","gridTemplateColumns","gridTemplateRows","gridAutoFlow","width","height","minWidth","maxWidth","minHeight","maxHeight","padding","paddingTop","paddingRight","paddingBottom","paddingLeft","margin","marginTop","marginRight","marginBottom","marginLeft","overflow","fontFamily","fontWeight","fontSize","lineHeight","letterSpacing","textAlign","color","backgroundColor","opacity","borderColor","borderWidth","borderStyle","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","borderRadius","borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius","boxShadow"]);
-  let afsRoot=null,toolbarEl=null,markersLayer=null,layoutLayer=null,drawSvg=null,popoverEl=null,spotlightEl=null,lassoEl=null;
+  let afsRoot=null,captureShieldEl=null,toastEl=null,toastTimer=null,toolbarEl=null,markersLayer=null,layoutLayer=null,drawSvg=null,popoverEl=null,spotlightEl=null,lassoEl=null,placePreviewEl=null,rearrangeBadgeEl=null;
   let toolbarExpanded=!0,toolbarVisible=!1,activeTool="select",placeComponentType="button",blankCanvas=!1,freezeActive=!1,blockInteractions=!0,markersVisible=!0,reactFilterMode="smart";
   let afsAnnotations=[],multiSelectedEls=[],activePopoverId=null,altPierceStack=[],altPierceIdx=0,lastAltCoord={x:0,y:0};
-  let dragState=null,drawPaths=[],activeDrawPath=null,frozenStyleEl=null,frozenAnims=null,rearrangeGhostMap=new Map,selfDriveRunning=!1;
+  let dragState=null,drawPaths=[],activeDrawPath=null,frozenStyleEl=null,frozenAnims=null,rearrangeGhostMap=new Map,selfDriveRunning=!1,toolbarPos=null,afsScrollRaf=null;
+  const PLACE_DEFAULTS={button:[140,40],input:[240,40],text:[220,36],card:[280,160],image:[240,150],section:[420,180],nav:[480,52],modal:[360,220],badge:[88,26],divider:[280,16],avatar:[48,48],toggle:[56,30]};
 
   function Be(N,F){
     if(N.style[F])return N.style[F];
@@ -217,10 +218,25 @@ Error generating stack: `+y.message+`
     };
   }
 
+  function getViewportRect(el){
+    const r=el.getBoundingClientRect();
+    if(!el.ownerDocument||el.ownerDocument===document)return r;
+    let ox=0,oy=0,win=el.ownerDocument.defaultView;
+    for(let i=0;win&&win!==window&&i<6;i++){
+      const fe=win.frameElement;
+      if(!fe)break;
+      const fr=fe.getBoundingClientRect();
+      ox+=fr.left;oy+=fr.top;
+      win=fe.ownerDocument?.defaultView;
+    }
+    return{left:r.left+ox,top:r.top+oy,right:r.right+ox,bottom:r.bottom+oy,width:r.width,height:r.height,x:r.left+ox,y:r.top+oy};
+  }
+
   function buildAfsTelemetry(el,opts={}){
     if(!el||el.nodeType!==Node.ELEMENT_NODE)return null;
-    const rect=el.getBoundingClientRect();
-    const cs=getComputedStyle(el);
+    const rect=getViewportRect(el);
+    const view=el.ownerDocument?.defaultView||window;
+    const cs=view.getComputedStyle(el);
     const fixed=isElementFixed(el);
     const selectorPath=ua(el);
     const forensicStyles={
@@ -296,8 +312,17 @@ Error generating stack: `+y.message+`
     };
   }
 
+  function topPageElementAtPoint(x,y){
+    const stack=document.elementsFromPoint(x,y);
+    for(const el of stack){
+      if(!el||D1(el))continue;
+      if(rc(el))return el;
+    }
+    return null;
+  }
+
   function deepElementFromPoint(x,y){
-    let el=fn(x,y,null,f);
+    let el=topPageElementAtPoint(x,y);
     let depth=0;
     const framePath=[];
     let curX=x,curY=y;
@@ -341,11 +366,31 @@ Error generating stack: `+y.message+`
   }
   function I1(N){
     d1=N;
-    const F=N.getBoundingClientRect(),Z=_e();
+    const F=getViewportRect(N),Z=_e();
     Z.style.top=F.top+"px",Z.style.left=F.left+"px",Z.style.width=F.width+"px",Z.style.height=F.height+"px",Z.style.display="block"
   }
   function ue(){d1=null,f&&(f.style.display="none")}
-  window.addEventListener("resize",()=>{d1&&I1(d1),I?S1(I):A&&S1(A),afsRoot&&(E||toolbarVisible||afsAnnotations.length>0)&&renderAfsOverlays({preservePopover:!0})});
+  function clampToolbarPos(){
+    if(!toolbarEl||!toolbarPos)return;
+    const r=toolbarEl.getBoundingClientRect();
+    const w=Math.max(120,r.width||120),h=Math.max(40,r.height||40);
+    toolbarPos={left:Math.max(8,Math.min(window.innerWidth-w-8,toolbarPos.left)),top:Math.max(8,Math.min(window.innerHeight-h-8,toolbarPos.top))};
+    toolbarEl.style.left=`${toolbarPos.left}px`;
+    toolbarEl.style.top=`${toolbarPos.top}px`;
+    toolbarEl.style.right="auto";
+    toolbarEl.style.bottom="auto";
+  }
+  function scheduleAfsOverlaySync(){
+    if(!afsRoot||afsScrollRaf!=null)return;
+    afsScrollRaf=requestAnimationFrame(()=>{
+      afsScrollRaf=null;
+      if(afsRoot&&(E||toolbarVisible||afsAnnotations.length>0||activePopoverId)){
+        renderAfsOverlays({preservePopover:!0});
+        clampToolbarPos();
+      }
+    });
+  }
+  window.addEventListener("resize",()=>{d1&&I1(d1),I?S1(I):A&&S1(A),scheduleAfsOverlaySync()});
   window.addEventListener("scroll",ev=>{
     if(afsRoot&&ev?.target&&afsRoot.contains(ev.target))return;
     if(d1){
@@ -353,7 +398,7 @@ Error generating stack: `+y.message+`
       f&&(f.style.transitionDuration="0s"),I1(d1),f&&(f.offsetWidth,f.style.transitionDuration=q)
     }
     I?S1(I):A&&S1(A);
-    afsRoot&&(E||toolbarVisible||afsAnnotations.length>0)&&renderAfsOverlays({preservePopover:!0});
+    scheduleAfsOverlaySync();
   },!0);
 
   function je(){
@@ -361,10 +406,81 @@ Error generating stack: `+y.message+`
   }
   function S1(N){I=N,sd(N,je())}
   function ie(){I=null,n1&&yc(n1)}
+  function isFramesCanvasOpen(){
+    return !!document.getElementById("pixelpush-frames-root");
+  }
   function D1(N){
     if(!N)return!1;
     if(N===f||f!=null&&f.contains(N)||N===n1||n1!=null&&n1.contains(N)||N===afsRoot||afsRoot!=null&&afsRoot.contains(N))return!0;
-    return typeof N.closest=="function"&&!!N.closest("[data-pixelpush-overlay-ui]");
+    return typeof N.closest=="function"&&!!N.closest("[data-pixelpush-overlay-ui], [data-pixelpush-ui], #pixelpush-dom-chrome, #pixelpush-frames-root");
+  }
+  function syncToolCursor(){
+    if(!document.documentElement)return;
+    const toolActive=E&&!isFramesCanvasOpen()&&activeTool!=="select";
+    const cur=!E||isFramesCanvasOpen()?"":(activeTool==="place"||activeTool==="draw"||activeTool==="annotate")?"crosshair":activeTool==="rearrange"?(dragState?.mode==="rearrange"?"grabbing":"grab"):"";
+    document.documentElement.style.cursor=cur;
+    if(captureShieldEl){
+      captureShieldEl.style.display=toolActive?"block":"none";
+      captureShieldEl.style.pointerEvents=toolActive?"auto":"none";
+      captureShieldEl.style.cursor=cur||"default";
+    }
+  }
+  function showAfsToast(msg,ms=2400){
+    ensureAfsRoot();
+    if(!toastEl)return;
+    toastEl.textContent=msg;
+    toastEl.style.display="block";
+    if(toastTimer)clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>{toastEl&&(toastEl.style.display="none");toastTimer=null;},ms);
+  }
+  function forwardShieldWheel(e){
+    const stack=document.elementsFromPoint(e.clientX,e.clientY);
+    for(const el of stack){
+      if(!el||D1(el))continue;
+      if(el.tagName==="IFRAME"){
+        try{el.contentWindow?.scrollBy(e.deltaX,e.deltaY);return;}catch{}
+      }
+      let cur=el;
+      while(cur&&cur!==document.documentElement&&cur!==document.body){
+        const cs=getComputedStyle(cur);
+        const canY=(cs.overflowY==="auto"||cs.overflowY==="scroll")&&cur.scrollHeight>cur.clientHeight+1;
+        const canX=(cs.overflowX==="auto"||cs.overflowX==="scroll")&&cur.scrollWidth>cur.clientWidth+1;
+        if(canY||canX){cur.scrollBy(e.deltaX,e.deltaY);return;}
+        cur=cur.parentElement;
+      }
+      break;
+    }
+    window.scrollBy(e.deltaX,e.deltaY);
+  }
+  function broadcastToolState(){
+    chrome.runtime.sendMessage({
+      type:"afs-tool-changed",
+      mode:activeTool,
+      activeTool,
+      freezeActive,
+      blockInteractions,
+      markersVisible,
+      toolbarVisible,
+      blankCanvas
+    }).catch(()=>{});
+  }
+  function copyTextSafe(text){
+    if(window.isSecureContext&&navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+      return navigator.clipboard.writeText(text).catch(()=>copyTextFallback(text));
+    }
+    return copyTextFallback(text);
+  }
+  function copyTextFallback(text){
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=text;
+      ta.style.cssText="position:fixed;top:-9999px;left:-9999px;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok=document.execCommand("copy");
+      ta.remove();
+      return ok?Promise.resolve():Promise.reject(new Error("copy failed"));
+    }catch(err){return Promise.reject(err);}
   }
 
   function ensureAfsRoot(){
@@ -395,32 +511,84 @@ Error generating stack: `+y.message+`
       }
       .pp-afs-toolbar {
         position: fixed; right: 18px; bottom: 18px;
-        background: rgba(20, 20, 26, 0.96); color: #f4f4f6;
-        border: 1px solid rgba(255,255,255,0.14); border-radius: 999px;
-        box-shadow: 0 12px 34px rgba(0,0,0,0.45); padding: 5px 8px;
+        background: rgba(22, 20, 30, 0.96); color: #f4f4f6;
+        border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 999px;
+        box-shadow: 0 12px 34px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,255,255,0.12);
+        padding: 5px 8px;
         display: flex; align-items: center; gap: 4px;
-        pointer-events: auto; backdrop-filter: blur(12px);
+        max-width: calc(100vw - 24px); overflow-x: auto;
+        pointer-events: auto; user-select: none;
       }
+      .pp-afs-grip {
+        color: rgba(212, 212, 216, 0.55); font-size: 12px; letter-spacing: -1px;
+        padding: 2px 4px; cursor: grab; flex: none;
+      }
+      .pp-afs-grip:active { cursor: grabbing; color: #c4b5fd; }
       .pp-afs-btn {
-        background: transparent; color: #d4d4d8; border: none; border-radius: 999px;
+        background: transparent; color: #e4e4e7; border: none; border-radius: 999px;
         padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex: none;
       }
-      .pp-afs-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
+      .pp-afs-btn:hover { background: rgba(128, 78, 250, 0.22); color: #fff; }
       .pp-afs-btn[data-active="true"] { background: #804EFA; color: #fff; }
+      .pp-afs-btn[data-danger="true"]:hover { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
       .pp-afs-badge {
         background: #804EFA; color: #fff; border-radius: 999px;
         padding: 1px 6px; font-size: 10px; font-weight: 700;
       }
       .pp-afs-wireframe {
-        position: fixed; border: 2px dashed #06b6d4; background: rgba(6, 182, 212, 0.10);
-        border-radius: 8px; pointer-events: auto; cursor: move;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        color: #0e7490; font-size: 11px; font-weight: 600;
+        position: fixed; border: 2px dashed #a78bfa; background: rgba(128, 78, 250, 0.16);
+        border-radius: 8px; pointer-events: auto; cursor: grab;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        color: #f4f4f6; font-size: 11px; font-weight: 600;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      }
+      .pp-afs-wireframe:active { cursor: grabbing; }
+      .pp-afs-wf-tag {
+        background: rgba(20, 18, 28, 0.9); color: #e9d5ff; border: 1px solid rgba(167, 139, 250, 0.45);
+        border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 700;
+      }
+      .pp-afs-wf-label {
+        background: rgba(20, 18, 28, 0.84); color: #f4f4f6; border-radius: 4px;
+        padding: 1px 6px; font-size: 10px; max-width: calc(100% - 12px);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .pp-afs-place-preview {
+        position: fixed; display: none; pointer-events: none;
+        border: 2px dashed #a78bfa; background: rgba(128, 78, 250, 0.16);
+        border-radius: 8px; z-index: 2147483647;
+      }
+      .pp-afs-place-dim {
+        position: absolute; top: -22px; left: 0;
+        background: #804EFA; color: #fff; border-radius: 4px;
+        padding: 2px 6px; font-size: 10px; font-weight: 700; white-space: nowrap;
+      }
+      .pp-afs-drag-delta {
+        position: fixed; display: none; pointer-events: none;
+        background: #6366f1; color: #fff; border-radius: 5px;
+        padding: 3px 7px; font-size: 11px; font-weight: 700;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.4); z-index: 2147483647; white-space: nowrap;
       }
       .pp-afs-ghost {
-        position: fixed; border: 1.5px dashed rgba(99, 102, 241, 0.75);
-        background: rgba(99, 102, 241, 0.06); pointer-events: none; border-radius: 6px;
+        position: fixed; border: 1.5px dashed rgba(128, 78, 250, 0.85);
+        background: rgba(128, 78, 250, 0.08); pointer-events: none; border-radius: 6px;
+      }
+      .pp-afs-capture-shield {
+        position: fixed; inset: 0; display: none; pointer-events: none;
+        background: transparent; touch-action: none;
+      }
+      .pp-afs-toast {
+        position: fixed; right: 18px; bottom: 66px; display: none;
+        background: rgba(22, 20, 30, 0.96); color: #f4f4f6;
+        border: 1px solid rgba(167, 139, 250, 0.38); border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(0,0,0,0.48);
+        padding: 7px 12px; font-size: 11px; font-weight: 600;
+        pointer-events: none; z-index: 2147483647; max-width: 340px;
+      }
+      .pp-afs-wf-resize {
+        position: absolute; right: -4px; bottom: -4px; width: 12px; height: 12px;
+        border-radius: 3px; background: #804EFA; border: 1.5px solid #fff;
+        cursor: nwse-resize; pointer-events: auto;
       }
       .pp-afs-spotlight {
         position: fixed; pointer-events: none; border: 2.5px solid #804EFA;
@@ -430,6 +598,12 @@ Error generating stack: `+y.message+`
       }
     `;
     afsRoot.appendChild(styleEl);
+    captureShieldEl=document.createElement("div");
+    captureShieldEl.className="pp-afs-capture-shield";
+    captureShieldEl.setAttribute("data-pixelpush-capture-shield","true");
+    captureShieldEl.addEventListener("wheel",e=>{e.preventDefault();forwardShieldWheel(e);},{passive:!1});
+    captureShieldEl.addEventListener("pointermove",e=>{if(activeTool==="annotate"||activeTool==="rearrange")re(e);});
+    afsRoot.appendChild(captureShieldEl);
     drawSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     drawSvg.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;";
     afsRoot.appendChild(drawSvg);
@@ -442,10 +616,22 @@ Error generating stack: `+y.message+`
     spotlightEl=document.createElement("div");
     spotlightEl.className="pp-afs-spotlight";
     afsRoot.appendChild(spotlightEl);
+    placePreviewEl=document.createElement("div");
+    placePreviewEl.className="pp-afs-place-preview";
+    const placeDim=document.createElement("span");
+    placeDim.className="pp-afs-place-dim";
+    placePreviewEl.appendChild(placeDim);
+    afsRoot.appendChild(placePreviewEl);
+    rearrangeBadgeEl=document.createElement("div");
+    rearrangeBadgeEl.className="pp-afs-drag-delta";
+    afsRoot.appendChild(rearrangeBadgeEl);
     popoverEl=document.createElement("div");
     popoverEl.className="pp-afs-popover";
     popoverEl.style.display="none";
     afsRoot.appendChild(popoverEl);
+    toastEl=document.createElement("div");
+    toastEl.className="pp-afs-toast";
+    afsRoot.appendChild(toastEl);
     toolbarEl=document.createElement("div");
     toolbarEl.id="pixelpush-floating-toolbar";
     toolbarEl.className="pp-afs-toolbar";
@@ -591,8 +777,9 @@ Error generating stack: `+y.message+`
     ta.style.cssText="width:100%;min-height:62px;background:#1e1e26;color:#fff;border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:7px;font-size:11px;resize:vertical;margin-bottom:8px;";
     ta.oninput=e=>{ann.comment=e.target.value;};
     ta.onchange=e=>{ann.comment=e.target.value;ann.updatedAt=new Date().toISOString();renderAfsOverlays({preservePopover:!0});broadcastAfsUpdate();};
-    ta.onkeydown=e=>e.stopPropagation();
+    ta.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();activePopoverId=null;renderPopover();return;}e.stopPropagation();};
     popoverEl.appendChild(ta);
+    if(opts?.autoFocus)setTimeout(()=>{try{ta.focus();}catch{}},0);
 
     const actions=document.createElement("div");
     actions.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;";
@@ -650,10 +837,42 @@ Error generating stack: `+y.message+`
   function renderToolbar(){
     if(!toolbarEl)return;
     toolbarEl.style.display=toolbarVisible?"flex":"none";
+    if(toolbarPos){
+      toolbarEl.style.left=`${Math.max(8,Math.min(window.innerWidth-120,toolbarPos.left))}px`;
+      toolbarEl.style.top=`${Math.max(8,Math.min(window.innerHeight-44,toolbarPos.top))}px`;
+      toolbarEl.style.right="auto";
+      toolbarEl.style.bottom="auto";
+    }
     toolbarEl.innerHTML="";
+
+    const grip=document.createElement("span");
+    grip.className="pp-afs-grip";
+    grip.title="Drag to reposition toolbar";
+    grip.textContent="\u22ee\u22ee";
+    grip.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.preventDefault();e.stopPropagation();
+      const r=toolbarEl.getBoundingClientRect();
+      const ox=e.clientX-r.left,oy=e.clientY-r.top;
+      const move=ev=>{
+        toolbarPos={left:Math.max(8,Math.min(window.innerWidth-r.width-8,ev.clientX-ox)),top:Math.max(8,Math.min(window.innerHeight-r.height-8,ev.clientY-oy))};
+        toolbarEl.style.left=`${toolbarPos.left}px`;
+        toolbarEl.style.top=`${toolbarPos.top}px`;
+        toolbarEl.style.right="auto";
+        toolbarEl.style.bottom="auto";
+      };
+      const up=()=>{window.removeEventListener("pointermove",move,!0);window.removeEventListener("pointerup",up,!0);window.removeEventListener("pointercancel",up,!0);};
+      window.addEventListener("pointermove",move,!0);
+      window.addEventListener("pointerup",up,!0);
+      window.addEventListener("pointercancel",up,!0);
+    };
+    toolbarEl.appendChild(grip);
+
     const togglePill=document.createElement("button");
+    togglePill.type="button";
     togglePill.className="pp-afs-btn";
-    togglePill.title="Toggle Pixelpush In-Page AFS Toolbar";
+    togglePill.setAttribute("data-afs-action","toggle");
+    togglePill.title="Collapse or expand Pixelpush toolbar";
     const pxSpan=document.createElement("span");
     pxSpan.style.cssText="font-weight:800;color:#a78bfa;";
     pxSpan.textContent="Px";
@@ -667,28 +886,36 @@ Error generating stack: `+y.message+`
     if(!toolbarExpanded)return;
 
     const tools=[
-      {id:"select",label:"Annotate"},
-      {id:"place",label:"Place UI"},
-      {id:"rearrange",label:"Rearrange"},
-      {id:"draw",label:"Draw"}
+      {id:"select",label:"Select",title:"Inspect and edit elements in the side panel"},
+      {id:"annotate",label:"Annotate",title:"Click any element to drop a numbered annotation pin"},
+      {id:"place",label:"Place UI",title:"Click or drag on the page to place a UI wireframe"},
+      {id:"rearrange",label:"Rearrange",title:"Drag any element to reposition it with a spatial delta"},
+      {id:"draw",label:"Draw",title:"Draw freehand callouts directly over the page"}
     ];
     for(const t of tools){
       const b=document.createElement("button");
+      b.type="button";
       b.className="pp-afs-btn";
+      b.setAttribute("data-afs-action",t.id);
+      b.title=t.title;
       b.setAttribute("data-active",String(activeTool===t.id));
       b.textContent=t.label;
       b.onclick=e=>{
         e.stopPropagation();
+        if(!E)a1();
         activeTool=t.id;
+        syncToolCursor();
         renderToolbar();
         renderAfsOverlays();
+        broadcastToolState();
       };
       toolbarEl.appendChild(b);
     }
 
     if(activeTool==="place"){
       const sel=document.createElement("select");
-      sel.style.cssText="background:#1e1e26;color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:3px 8px;font-size:11px;";
+      sel.setAttribute("aria-label","Wireframe component type");
+      sel.style.cssText="background:#1e1e26;color:#fff;border:1px solid rgba(167,139,250,0.35);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer;flex:none;";
       for(const ct of["button","input","text","card","image","section","nav","modal","badge","divider","avatar","toggle"]){
         const opt=document.createElement("option");
         opt.value=ct;opt.textContent=ct;
@@ -697,56 +924,90 @@ Error generating stack: `+y.message+`
       }
       sel.onchange=e=>{placeComponentType=e.target.value;};
       sel.onclick=e=>e.stopPropagation();
+      sel.onpointerdown=e=>e.stopPropagation();
       toolbarEl.appendChild(sel);
 
       const canvasBtn=document.createElement("button");
+      canvasBtn.type="button";
       canvasBtn.className="pp-afs-btn";
+      canvasBtn.setAttribute("data-afs-action","dim");
+      canvasBtn.title="Dim page content while placing wireframes";
       canvasBtn.setAttribute("data-active",String(blankCanvas));
-      canvasBtn.textContent="Blank Canvas";
+      canvasBtn.textContent=blankCanvas?"Dimmed":"Dim Page";
       canvasBtn.onclick=e=>{
         e.stopPropagation();
         blankCanvas=!blankCanvas;
         applyBlankCanvas();
         renderToolbar();
+        broadcastToolState();
       };
       toolbarEl.appendChild(canvasBtn);
     }
 
     const sdBtn=document.createElement("button");
+    sdBtn.type="button";
     sdBtn.className="pp-afs-btn";
+    sdBtn.setAttribute("data-afs-action","self-drive");
     sdBtn.style.color="#c4b5fd";
-    sdBtn.textContent="\u2728 Self-Drive";
+    sdBtn.title="Run autonomous UI critique walkthrough";
+    sdBtn.setAttribute("data-active",String(selfDriveRunning));
+    sdBtn.textContent=selfDriveRunning?"Critiquing\u2026":"\u2728 Self-Drive";
     sdBtn.onclick=e=>{
       e.stopPropagation();
       if(selfDriveRunning)return;
+      if(!E)a1();
+      sdBtn.textContent="Critiquing\u2026";
+      sdBtn.setAttribute("data-active","true");
+      showAfsToast("Self-Drive inspecting page\u2026",3000);
+      let startedByPanel=!1;
+      const onStart=()=>{startedByPanel=!0;};
+      window.__ppSelfDriveAck=onStart;
       chrome.runtime.sendMessage({type:"afs-trigger-self-drive"}).catch(()=>{});
+      setTimeout(()=>{
+        delete window.__ppSelfDriveAck;
+        if(!startedByPanel&&!selfDriveRunning){
+          runSelfDrivingAutoCritique().then(()=>renderToolbar()).catch(()=>renderToolbar());
+          renderToolbar();
+        }
+      },450);
     };
     toolbarEl.appendChild(sdBtn);
 
     const freezeBtn=document.createElement("button");
+    freezeBtn.type="button";
     freezeBtn.className="pp-afs-btn";
+    freezeBtn.setAttribute("data-afs-action","freeze");
+    freezeBtn.title="Pause page animations, transitions, and videos";
     freezeBtn.setAttribute("data-active",String(freezeActive));
     freezeBtn.textContent=freezeActive?"Frozen":"Freeze";
     freezeBtn.onclick=e=>{
       e.stopPropagation();
       toggleFreezePage(!freezeActive);
       renderToolbar();
+      broadcastToolState();
     };
     toolbarEl.appendChild(freezeBtn);
 
     const blockBtn=document.createElement("button");
+    blockBtn.type="button";
     blockBtn.className="pp-afs-btn";
+    blockBtn.setAttribute("data-afs-action","block");
+    blockBtn.title=blockInteractions?"Page clicks are blocked while inspecting (click to let page handle clicks)":"Page clicks pass through normally (click to block page interactions)";
     blockBtn.setAttribute("data-active",String(blockInteractions));
-    blockBtn.textContent=blockInteractions?"Blocked":"Block Clicks";
+    blockBtn.textContent=blockInteractions?"Block: On":"Block: Off";
     blockBtn.onclick=e=>{
       e.stopPropagation();
       blockInteractions=!blockInteractions;
       renderToolbar();
+      broadcastToolState();
     };
     toolbarEl.appendChild(blockBtn);
 
     const markersBtn=document.createElement("button");
+    markersBtn.type="button";
     markersBtn.className="pp-afs-btn";
+    markersBtn.setAttribute("data-afs-action","pins");
+    markersBtn.title="Show or hide numbered annotation pins on the page";
     markersBtn.setAttribute("data-active",String(markersVisible));
     markersBtn.textContent=markersVisible?"Pins: On":"Pins: Off";
     markersBtn.onclick=e=>{
@@ -754,29 +1015,65 @@ Error generating stack: `+y.message+`
       markersVisible=!markersVisible;
       renderAfsOverlays();
       renderToolbar();
+      broadcastToolState();
     };
     toolbarEl.appendChild(markersBtn);
 
     const copyBtn=document.createElement("button");
+    copyBtn.type="button";
     copyBtn.className="pp-afs-btn";
+    copyBtn.setAttribute("data-afs-action","copy");
+    copyBtn.title="Copy annotations as AFS v1.1 JSON";
     copyBtn.textContent="Copy AFS";
     copyBtn.onclick=e=>{
       e.stopPropagation();
-      const payload=JSON.stringify({$schema:"https://agentation.com/schemas/annotation.v1.1.json",schemaVersion:"1.1",url:location.href,exportedAt:new Date().toISOString(),annotations:afsAnnotations},null,2);
-      navigator.clipboard?.writeText(payload).then(()=>{
-        copyBtn.textContent="Copied!";
+      if(afsAnnotations.length===0){
+        copyBtn.textContent="No pins";
+        showAfsToast("No annotations yet — use Annotate, Place UI, Rearrange, or Draw");
         setTimeout(()=>{copyBtn.textContent="Copy AFS";},1200);
-      }).catch(()=>{});
+        return;
+      }
+      const payload=JSON.stringify({$schema:"https://agentation.com/schemas/annotation.v1.1.json",schemaVersion:"1.1",url:location.href,exportedAt:new Date().toISOString(),annotations:afsAnnotations},null,2);
+      copyTextSafe(payload).then(()=>{
+        copyBtn.textContent="Copied!";
+        showAfsToast(`Copied ${afsAnnotations.length} annotation${afsAnnotations.length===1?"":"s"} as AFS JSON`);
+        setTimeout(()=>{copyBtn.textContent="Copy AFS";},1200);
+      }).catch(()=>{
+        copyBtn.textContent="Copy failed";
+        setTimeout(()=>{copyBtn.textContent="Copy AFS";},1400);
+      });
     };
     toolbarEl.appendChild(copyBtn);
+
+    if(afsAnnotations.length>0){
+      const clearBtn=document.createElement("button");
+      clearBtn.type="button";
+      clearBtn.className="pp-afs-btn";
+      clearBtn.setAttribute("data-afs-action","clear");
+      clearBtn.setAttribute("data-danger","true");
+      clearBtn.title="Clear all pins, wireframes, drawings, and rearranges";
+      clearBtn.textContent="Clear";
+      clearBtn.onclick=e=>{
+        e.stopPropagation();
+        for(const a of afsAnnotations)undoRearrange(a.id);
+        afsAnnotations=[];
+        activePopoverId=null;
+        renderAfsOverlays();
+        renderToolbar();
+        broadcastAfsUpdate();
+      };
+      toolbarEl.appendChild(clearBtn);
+    }
   }
 
   function applyBlankCanvas(){
     for(const child of document.body.children){
       if(D1(child))continue;
       if(blankCanvas){
-        child.setAttribute("data-pp-prev-opacity",child.style.opacity||"");
-        child.style.opacity="0.06";
+        if(!child.hasAttribute("data-pp-prev-opacity")){
+          child.setAttribute("data-pp-prev-opacity",child.style.opacity||"");
+        }
+        child.style.opacity="0.14";
       }else if(child.hasAttribute("data-pp-prev-opacity")){
         child.style.opacity=child.getAttribute("data-pp-prev-opacity")||"";
         child.removeAttribute("data-pp-prev-opacity");
@@ -838,12 +1135,68 @@ Error generating stack: `+y.message+`
         wf.style.width=`${p.width||96}px`;
         wf.style.height=`${p.height||40}px`;
         const typeSpan=document.createElement("span");
-        typeSpan.textContent=`[${String(p.componentType||"box").toUpperCase()}]`;
+        typeSpan.className="pp-afs-wf-tag";
+        typeSpan.textContent=String(p.componentType||"box").toUpperCase();
         const labelSpan=document.createElement("span");
-        labelSpan.style.cssText="font-size:10px;opacity:0.8;";
+        labelSpan.className="pp-afs-wf-label";
         labelSpan.textContent=String(p.label||ann.comment||"");
         wf.append(typeSpan,labelSpan);
-        wf.onclick=e=>{e.stopPropagation();activePopoverId=ann.id;renderPopover();};
+        const resHandle=document.createElement("div");
+        resHandle.className="pp-afs-wf-resize";
+        resHandle.title="Drag to resize wireframe";
+        resHandle.onpointerdown=e=>{
+          if(e.button!==0)return;
+          e.preventDefault();e.stopPropagation();
+          const sx=e.clientX,sy=e.clientY,origW=p.width||96,origH=p.height||40;
+          const onM=ev=>{
+            const nw=Math.max(48,Math.round(origW+(ev.clientX-sx)));
+            const nh=Math.max(24,Math.round(origH+(ev.clientY-sy)));
+            wf.style.width=`${nw}px`;wf.style.height=`${nh}px`;
+            p.width=nw;p.height=nh;
+            ann.x=Number(((leftPx+nw)/Math.max(1,window.innerWidth)*100).toFixed(2));
+            ann.y=Math.round(p.y);
+            if(ann.boundingBox){ann.boundingBox.width=nw;ann.boundingBox.height=nh;}
+          };
+          const onU=()=>{
+            window.removeEventListener("pointermove",onM,!0);
+            window.removeEventListener("pointerup",onU,!0);
+            window.removeEventListener("pointercancel",onU,!0);
+            renderAfsOverlays({preservePopover:!0});
+            broadcastAfsUpdate();
+          };
+          window.addEventListener("pointermove",onM,!0);
+          window.addEventListener("pointerup",onU,!0);
+          window.addEventListener("pointercancel",onU,!0);
+        };
+        wf.appendChild(resHandle);
+        wf.onpointerdown=e=>{
+          if(e.button!==0||e.target===resHandle)return;
+          e.preventDefault();e.stopPropagation();
+          const sx=e.clientX,sy=e.clientY,origL=leftPx,origT=topPx;
+          let moved=!1;
+          const onM=ev=>{
+            const dx=ev.clientX-sx,dy=ev.clientY-sy;
+            if(!moved&&Math.hypot(dx,dy)<4)return;
+            moved=!0;
+            const nl=Math.max(0,origL+dx),nt=Math.max(0,origT+dy);
+            wf.style.left=`${nl}px`;wf.style.top=`${nt}px`;
+            p.x=Number((nl/Math.max(1,window.innerWidth)*100).toFixed(2));
+            p.y=Math.round(nt+window.scrollY);
+            ann.x=Number(((nl+(p.width||96))/Math.max(1,window.innerWidth)*100).toFixed(2));
+            ann.y=Math.round(p.y);
+            if(ann.boundingBox){ann.boundingBox.x=Math.round(nl);ann.boundingBox.y=Math.round(p.y);}
+          };
+          const onU=()=>{
+            window.removeEventListener("pointermove",onM,!0);
+            window.removeEventListener("pointerup",onU,!0);
+            window.removeEventListener("pointercancel",onU,!0);
+            if(moved){renderAfsOverlays({preservePopover:!0});broadcastAfsUpdate();}
+            else{activePopoverId=activePopoverId===ann.id?null:ann.id;renderPopover({autoFocus:!0});}
+          };
+          window.addEventListener("pointermove",onM,!0);
+          window.addEventListener("pointerup",onU,!0);
+          window.addEventListener("pointercancel",onU,!0);
+        };
         layoutLayer.appendChild(wf);
       }
       if(ann.kind==="rearrange"&&ann.rearrange&&ann.rearrange.originalRect){
@@ -863,8 +1216,12 @@ Error generating stack: `+y.message+`
         let cx=Math.round((ann.x||50)/100*window.innerWidth);
         let cy=ann.isFixed?ann.y:ann.y-window.scrollY;
         const liveEl=resolveAnnEl(ann);
-        if(liveEl&&liveEl.nodeType===Node.ELEMENT_NODE&&ann.kind!=="placement"&&ann.kind!=="drawing"){
-          const r=liveEl.getBoundingClientRect();
+        if(ann.kind==="placement"&&(ann.placement||ann.placedComponent)){
+          const p=ann.placement||ann.placedComponent;
+          cx=Math.round((p.x||0)/100*window.innerWidth+(p.width||96));
+          cy=Math.round((p.y||0)-window.scrollY);
+        }else if(liveEl&&liveEl.nodeType===Node.ELEMENT_NODE&&ann.kind!=="drawing"){
+          const r=getViewportRect(liveEl);
           if(r.width>0&&r.height>0){
             cx=Math.round(r.right-6);
             cy=Math.round(r.top+6);
@@ -960,17 +1317,25 @@ Error generating stack: `+y.message+`
     return Number(((Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05)).toFixed(2));
   }
   function effectiveBg(el){
+    const layers=[];
     let cur=el;
+    let base={r:255,g:255,b:255};
     for(let i=0;cur&&cur.nodeType===Node.ELEMENT_NODE&&i<10;i++){
       const ccs=getComputedStyle(cur);
-      const bg=ccs.backgroundColor;
       if(ccs.backgroundImage&&ccs.backgroundImage!=="none")return null;
-      const p=parseRgb(bg);
-      if(!p||(p.a>0&&p.a<0.999))return null;
-      if(p.a>=0.999)return bg;
+      const p=parseRgb(ccs.backgroundColor);
+      if(p&&p.a>0){
+        if(p.a>=0.999){base={r:p.r,g:p.g,b:p.b};break;}
+        layers.push(p);
+      }
       cur=cur.parentElement;
     }
-    return"rgb(255, 255, 255)";
+    let out=base;
+    for(let i=layers.length-1;i>=0;i--){
+      const l=layers[i],a=l.a;
+      out={r:Math.round(l.r*a+out.r*(1-a)),g:Math.round(l.g*a+out.g*(1-a)),b:Math.round(l.b*a+out.b*(1-a))};
+    }
+    return`rgb(${out.r}, ${out.g}, ${out.b})`;
   }
 
   function collectSelfDrivingCandidates(){
@@ -1151,6 +1516,8 @@ Error generating stack: `+y.message+`
         await new Promise(r=>setTimeout(r,Math.max(120,Math.round(delay*0.75))));
       }
       setTimeout(()=>{spotlightEl&&(spotlightEl.style.display="none");},900);
+      if(created.length>0)showAfsToast(`Self-Drive pinned ${created.length} critique${created.length===1?"":"s"}`);
+      else showAfsToast("Self-Drive complete — no layout or contrast issues found");
       return created;
     }finally{
       selfDriveRunning=!1;
@@ -1161,6 +1528,10 @@ Error generating stack: `+y.message+`
     if(selfDriveRunning)return afsAnnotations;
     const candidates=collectSelfDrivingCandidates();
     const critiques=buildDeterministicCritiques(candidates);
+    if(critiques.length===0){
+      showAfsToast(`Self-Drive checked ${candidates.length} elements — no issues found`);
+      return[];
+    }
     return await runSelfDrivingWalkthrough(critiques,260);
   }
 
@@ -1228,24 +1599,26 @@ Error generating stack: `+y.message+`
 
   let qe=null,Z1=null;
   function re(N){
-    if(U||D1(N.target))return;
+    const isShield=N.target===captureShieldEl;
+    if(U||(!isShield&&D1(N.target))||isFramesCanvasOpen())return;
     Z1={x:N.clientX,y:N.clientY,target:N.target,altKey:N.altKey};
     qe==null&&(qe=requestAnimationFrame(()=>{
       qe=null;
       const F=Z1;Z1=null;
-      if(!F||U)return;
+      if(!F||U||isFramesCanvasOpen())return;
       z&&(z.style.outline="");
       z=F.altKey?pierceElementAtPoint(F.x,F.y,!1):deepElementFromPoint(F.x,F.y);
       if(z&&!D1(z)){
         z.style.outline=activeTool==="rearrange"?"2px dashed #6366f1":"2px solid #804EFA";
-        S1(z);
+        if(z.ownerDocument===document)S1(z);else ie();
       }
     }));
   }
   function $(N){
-    if(U||D1(N.target))return;
+    const isShield=N.target===captureShieldEl;
+    if(U||(!isShield&&D1(N.target)))return;
     qe!=null&&(cancelAnimationFrame(qe),qe=null,Z1=null);
-    N.target.style&&(N.target.style.outline="");
+    if(!isShield&&N.target.style)N.target.style.outline="";
     A?S1(A):ie();
   }
   function B(N){
@@ -1259,21 +1632,36 @@ Error generating stack: `+y.message+`
   }
   function r2(){N1&&(clearTimeout(N1),N1=null),H1=null}
 
-  function onMouseDown(N){
-    if(!E||D1(N.target))return;
+  function onPointerDown(N){
+    const isShield=N.target===captureShieldEl;
+    if(!E||isFramesCanvasOpen()||(!isShield&&D1(N.target)))return;
+    if(U&&U.el&&(U.el===N.target||U.el.contains(N.target)))return;
+    if(N.button!==0)return;
     if(activeTool==="place"){
-      N.preventDefault();N.stopPropagation();
+      N.preventDefault();N.stopImmediatePropagation();
+      ensureAfsRoot();
       dragState={mode:"place",startX:N.clientX,startY:N.clientY,curX:N.clientX,curY:N.clientY};
+      if(placePreviewEl){
+        const[dw,dh]=PLACE_DEFAULTS[placeComponentType]||[140,44];
+        placePreviewEl.style.display="block";
+        placePreviewEl.style.left=`${N.clientX}px`;
+        placePreviewEl.style.top=`${N.clientY}px`;
+        placePreviewEl.style.width=`${dw}px`;
+        placePreviewEl.style.height=`${dh}px`;
+        const lbl=placePreviewEl.firstElementChild;
+        if(lbl)lbl.textContent=`${placeComponentType} · ${dw}×${dh}`;
+      }
       return;
     }
     if(activeTool==="draw"){
-      N.preventDefault();N.stopPropagation();
+      N.preventDefault();N.stopImmediatePropagation();
       ensureAfsRoot();
       const path=document.createElementNS("http://www.w3.org/2000/svg","path");
       path.setAttribute("fill","none");
       path.setAttribute("stroke","#804EFA");
       path.setAttribute("stroke-width","3");
       path.setAttribute("stroke-linecap","round");
+      path.setAttribute("stroke-linejoin","round");
       path.setAttribute("d",`M ${N.clientX} ${N.clientY}`);
       drawSvg?.appendChild(path);
       activeDrawPath={el:path,pts:[[N.clientX,N.clientY]]};
@@ -1282,22 +1670,50 @@ Error generating stack: `+y.message+`
     if(activeTool==="rearrange"){
       const target=deepElementFromPoint(N.clientX,N.clientY);
       if(target&&!D1(target)&&target!==document.body&&target!==document.documentElement){
-        N.preventDefault();N.stopPropagation();
+        N.preventDefault();N.stopImmediatePropagation();
+        ensureAfsRoot();
         const r=target.getBoundingClientRect();
         const orig=rearrangeGhostMap.get(target)||{x:Math.round(r.left),y:Math.round(r.top+window.scrollY),width:Math.round(r.width),height:Math.round(r.height),prevTransform:target.style.transform||""};
         rearrangeGhostMap.set(target,orig);
         dragState={mode:"rearrange",target,origRect:orig,startClientX:N.clientX,startClientY:N.clientY,baseTx:Number(target.dataset.ppTx||0),baseTy:Number(target.dataset.ppTy||0)};
+        syncToolCursor();
       }
+      return;
+    }
+    if(activeTool==="annotate"||blockInteractions){
+      N.stopImmediatePropagation();
     }
   }
 
-  function onMouseMove(N){
+  function onPointerMove(N){
     if(activeDrawPath){
       activeDrawPath.pts.push([N.clientX,N.clientY]);
       activeDrawPath.el.setAttribute("d",activeDrawPath.pts.map((p,i)=>`${i===0?"M":"L"} ${p[0]} ${p[1]}`).join(" "));
       return;
     }
     if(!dragState)return;
+    if(dragState.mode==="place"){
+      dragState.curX=N.clientX;
+      dragState.curY=N.clientY;
+      const dx=Math.abs(N.clientX-dragState.startX);
+      const dy=Math.abs(N.clientY-dragState.startY);
+      const[dw,dh]=PLACE_DEFAULTS[placeComponentType]||[140,44];
+      const useDrag=dx>8||dy>8;
+      const w=useDrag?Math.max(48,Math.round(dx)):dw;
+      const h=useDrag?Math.max(24,Math.round(dy)):dh;
+      const left=useDrag?Math.min(dragState.startX,N.clientX):dragState.startX;
+      const top=useDrag?Math.min(dragState.startY,N.clientY):dragState.startY;
+      if(placePreviewEl){
+        placePreviewEl.style.display="block";
+        placePreviewEl.style.left=`${left}px`;
+        placePreviewEl.style.top=`${top}px`;
+        placePreviewEl.style.width=`${w}px`;
+        placePreviewEl.style.height=`${h}px`;
+        const lbl=placePreviewEl.firstElementChild;
+        if(lbl)lbl.textContent=`${placeComponentType} · ${w}×${h}`;
+      }
+      return;
+    }
     if(dragState.mode==="rearrange"&&dragState.target){
       const dx=N.clientX-dragState.startClientX;
       const dy=N.clientY-dragState.startClientY;
@@ -1307,10 +1723,18 @@ Error generating stack: `+y.message+`
       dragState.target.dataset.ppTy=String(ty);
       const baseT=dragState.origRect?.prevTransform?`${dragState.origRect.prevTransform} `:"";
       dragState.target.style.transform=`${baseT}translate(${tx}px, ${ty}px)`;
+      if(rearrangeBadgeEl){
+        rearrangeBadgeEl.style.display="block";
+        rearrangeBadgeEl.style.left=`${Math.min(window.innerWidth-120,N.clientX+14)}px`;
+        rearrangeBadgeEl.style.top=`${Math.max(8,N.clientY-24)}px`;
+        rearrangeBadgeEl.textContent=`${tx>=0?"+":""}${Math.round(tx)}px, ${ty>=0?"+":""}${Math.round(ty)}px`;
+      }
     }
   }
 
-  function onMouseUp(N){
+  function onPointerUp(N){
+    if(placePreviewEl)placePreviewEl.style.display="none";
+    if(rearrangeBadgeEl)rearrangeBadgeEl.style.display="none";
     if(activeDrawPath){
       const finished=activeDrawPath;
       finished.el.remove();
@@ -1321,7 +1745,7 @@ Error generating stack: `+y.message+`
         const midX=(minX+maxX)/2,midY=(minY+maxY)/2;
         const nearEl=deepElementFromPoint(midX,midY);
         const nearAfs=nearEl&&!D1(nearEl)?buildAfsTelemetry(nearEl):null;
-        upsertAfsAnnotation({
+        const ann=upsertAfsAnnotation({
           kind:"drawing",
           source:"drawing",
           intent:"change",
@@ -1335,17 +1759,25 @@ Error generating stack: `+y.message+`
           boundingBox:{x:Math.round(minX),y:Math.round(minY+window.scrollY),width:Math.max(4,Math.round(maxX-minX)),height:Math.max(4,Math.round(maxY-minY))},
           drawingStroke:{points:finished.pts.filter((_,i,all)=>all.length<=250||i===all.length-1||i%Math.ceil(all.length/250)===0).map(([px,py])=>({x:Math.round(px),y:Math.round(py+window.scrollY)})),color:"#804EFA",strokeWidth:3}
         });
+        renderToolbar();
+        activePopoverId=ann.id;
+        renderPopover({autoFocus:!0});
       }
       return;
     }
     if(!dragState)return;
     const st=dragState;
     dragState=null;
+    syncToolCursor();
     if(st.mode==="place"){
-      const w=Math.max(96,Math.abs(N.clientX-st.startX));
-      const h=Math.max(40,Math.abs(N.clientY-st.startY));
-      const left=Math.min(st.startX,N.clientX);
-      const top=Math.min(st.startY,N.clientY)+window.scrollY;
+      const dx=Math.abs(N.clientX-st.startX);
+      const dy=Math.abs(N.clientY-st.startY);
+      const[dw,dh]=PLACE_DEFAULTS[placeComponentType]||[140,44];
+      const useDrag=dx>8||dy>8;
+      const w=useDrag?Math.max(48,Math.round(dx)):dw;
+      const h=useDrag?Math.max(24,Math.round(dy)):dh;
+      const left=useDrag?Math.min(st.startX,N.clientX):st.startX;
+      const top=(useDrag?Math.min(st.startY,N.clientY):st.startY)+window.scrollY;
       const nearEl=deepElementFromPoint(left,Math.min(st.startY,N.clientY));
       const nearAfs=nearEl&&!D1(nearEl)?buildAfsTelemetry(nearEl):null;
       const ann=upsertAfsAnnotation({
@@ -1357,8 +1789,8 @@ Error generating stack: `+y.message+`
         element:`Placed ${placeComponentType}`,
         elementPath:nearAfs?.elementPath||"body",
         comment:`Place new ${placeComponentType} (${w}x${h}px)${nearAfs?` near ${nearAfs.element}`:""}`,
-        x:Number(((left+w/2)/Math.max(1,window.innerWidth)*100).toFixed(2)),
-        y:Math.round(top+h/2),
+        x:Number(((left+w)/Math.max(1,window.innerWidth)*100).toFixed(2)),
+        y:Math.round(top),
         boundingBox:{x:Math.round(left),y:Math.round(top),width:Math.round(w),height:Math.round(h)},
         placement:{
           componentType:placeComponentType,
@@ -1375,7 +1807,8 @@ Error generating stack: `+y.message+`
         spatialContext:nearEl?computeSpatialContext(nearEl,{left,top:top-window.scrollY,right:left+w,bottom:top-window.scrollY+h,width:w,height:h}):void 0
       });
       activePopoverId=ann.id;
-      renderAfsOverlays();
+      renderToolbar();
+      renderAfsOverlays({autoFocus:!0});
       return;
     }
     if(st.mode==="rearrange"&&st.target){
@@ -1404,15 +1837,24 @@ Error generating stack: `+y.message+`
           spatialContext:computeSpatialContext(st.target)
         });
         activePopoverId=ann.id;
-        renderAfsOverlays();
+        renderToolbar();
+        renderAfsOverlays({autoFocus:!0});
       }
     }
   }
 
   function L(N){
-    if(D1(N.target))return;
-    if(U&&U.el&&(U.el===N.target||U.el.contains(N.target))||(blockInteractions&&(N.preventDefault(),N.stopImmediatePropagation()),U))return;
-    if(activeTool==="place"||activeTool==="draw"||activeTool==="rearrange")return;
+    const isShield=N.target===captureShieldEl;
+    if(isFramesCanvasOpen()||(!isShield&&D1(N.target)))return;
+    if(U&&U.el&&(U.el===N.target||U.el.contains(N.target)))return;
+    if(activeTool==="place"||activeTool==="draw"||activeTool==="rearrange"){
+      N.preventDefault();N.stopImmediatePropagation();
+      return;
+    }
+    if(activeTool==="annotate"||blockInteractions){
+      N.preventDefault();N.stopImmediatePropagation();
+    }
+    if(U)return;
     const F=N.altKey?pierceElementAtPoint(N.clientX,N.clientY,!0):deepElementFromPoint(N.clientX,N.clientY);
     if(!F||D1(F))return;
     if(N.metaKey||N.ctrlKey){
@@ -1431,7 +1873,27 @@ Error generating stack: `+y.message+`
           comment:`Batch annotation across ${multiSelectedEls.length} elements (${labels.slice(0,100)})`
         });
         activePopoverId=ann.id;
-        renderPopover();
+        renderToolbar();
+        renderPopover({autoFocus:!0});
+      }
+      _2(F);
+      return;
+    }
+    if(activeTool==="annotate"){
+      const afs=buildAfsTelemetry(F);
+      if(afs){
+        const ann=upsertAfsAnnotation({
+          ...afs,
+          kind:"feedback",
+          source:"page-marker",
+          intent:"change",
+          severity:"important",
+          status:"pending",
+          comment:""
+        });
+        activePopoverId=ann.id;
+        renderToolbar();
+        renderPopover({autoFocus:!0});
       }
       _2(F);
       return;
@@ -1442,6 +1904,33 @@ Error generating stack: `+y.message+`
       return
     }
     _2(F)
+  }
+
+  function onAfsKeyDown(N){
+    if(!E||isFramesCanvasOpen()||N.key!=="Escape")return;
+    if(activeDrawPath){
+      activeDrawPath.el.remove();
+      activeDrawPath=null;
+      return;
+    }
+    if(dragState){
+      if(placePreviewEl)placePreviewEl.style.display="none";
+      if(rearrangeBadgeEl)rearrangeBadgeEl.style.display="none";
+      dragState=null;
+      syncToolCursor();
+      return;
+    }
+    if(activePopoverId){
+      activePopoverId=null;
+      renderPopover();
+      return;
+    }
+    if(activeTool!=="select"){
+      activeTool="select";
+      syncToolCursor();
+      renderToolbar();
+      broadcastToolState();
+    }
   }
 
   function k(N){
@@ -1517,13 +2006,16 @@ Error generating stack: `+y.message+`
     ensureAfsRoot();
     renderToolbar();
     renderAfsOverlays();
+    syncToolCursor();
     document.addEventListener("mouseover",re,!0);
     document.addEventListener("mouseout",$,!0);
-    window.addEventListener("mousedown",onMouseDown,!0);
-    window.addEventListener("mousemove",onMouseMove,!0);
-    window.addEventListener("mouseup",onMouseUp,!0);
+    window.addEventListener("pointerdown",onPointerDown,!0);
+    window.addEventListener("pointermove",onPointerMove,!0);
+    window.addEventListener("pointerup",onPointerUp,!0);
+    window.addEventListener("pointercancel",onPointerUp,!0);
     window.addEventListener("click",L,!0);
     window.addEventListener("dblclick",k,!0);
+    window.addEventListener("keydown",onAfsKeyDown,!0);
     He();
     chrome.runtime.sendMessage({type:"annotate-component-tree"}).catch(()=>{});
   }
@@ -1532,24 +2024,33 @@ Error generating stack: `+y.message+`
     if(!E)return;
     Q(),r2(),E=!1;
     toolbarVisible=!1;
+    if(afsScrollRaf!=null){cancelAnimationFrame(afsScrollRaf);afsScrollRaf=null;}
+    if(toastTimer){clearTimeout(toastTimer);toastTimer=null;}
+    syncToolCursor();
     freezeActive&&toggleFreezePage(!1);
     if(blankCanvas){blankCanvas=!1;applyBlankCanvas();}
     document.removeEventListener("mouseover",re,!0);
     document.removeEventListener("mouseout",$,!0);
-    window.removeEventListener("mousedown",onMouseDown,!0);
-    window.removeEventListener("mousemove",onMouseMove,!0);
-    window.removeEventListener("mouseup",onMouseUp,!0);
+    window.removeEventListener("pointerdown",onPointerDown,!0);
+    window.removeEventListener("pointermove",onPointerMove,!0);
+    window.removeEventListener("pointerup",onPointerUp,!0);
+    window.removeEventListener("pointercancel",onPointerUp,!0);
     window.removeEventListener("click",L,!0);
     window.removeEventListener("dblclick",k,!0);
+    window.removeEventListener("keydown",onAfsKeyDown,!0);
     z&&(z.style.outline=""),ue(),ie(),A=null;
     f&&f.remove(),f=null;
     n1&&n1.remove(),n1=null;
-    afsRoot&&afsRoot.remove(),afsRoot=null,toolbarEl=null,markersLayer=null,layoutLayer=null,drawSvg=null,popoverEl=null,spotlightEl=null;
+    afsRoot&&afsRoot.remove(),afsRoot=null,captureShieldEl=null,toastEl=null,toolbarEl=null,markersLayer=null,layoutLayer=null,drawSvg=null,popoverEl=null,spotlightEl=null,placePreviewEl=null,rearrangeBadgeEl=null;
     document.querySelectorAll("[data-pixelpush-component]").forEach(N=>{N.removeAttribute("data-pixelpush-component")});
     T=null,D.clear(),ee.clear();
   }
 
   chrome.runtime.onMessage.addListener((N,F,Z)=>{
+    if(N.type==="pp-frames:add"||N.type==="pp-frames:exit"||N.type==="pp-frames:remove"){
+      setTimeout(syncToolCursor,0);
+      return;
+    }
     if(N.type==="enable-design-mode")a1();
     else if(N.type==="disable-design-mode")I0();
     else if(N.type==="highlight-element"){
@@ -1642,10 +2143,11 @@ Error generating stack: `+y.message+`
       broadcastAfsUpdate();
       return Z?.({ok:!0,annotations:afsAnnotations}),!0;
     }else if(N.type==="afs-get-state"||N.type==="afs-get-annotations"){
-      return Z?.({ok:!0,mode:activeTool==="select"?"annotate":activeTool,activeTool,blankCanvas,freezeActive,blockInteractions,markersVisible,toolbarVisible,annotations:afsAnnotations}),!0;
+      return Z?.({ok:!0,mode:activeTool,activeTool,blankCanvas,freezeActive,blockInteractions,markersVisible,toolbarVisible,annotations:afsAnnotations}),!0;
     }else if(N.type==="afs-set-tool"||N.type==="afs-set-mode"){
+      if(!E)a1();
       const nextTool=N.tool||N.mode;
-      if(typeof nextTool=="string")activeTool=nextTool==="annotate"?"select":nextTool;
+      if(typeof nextTool=="string")activeTool=nextTool;
       if(typeof N.placeComponentType=="string")placeComponentType=N.placeComponentType;
       if(typeof N.blankCanvas=="boolean"&&N.blankCanvas!==blankCanvas){blankCanvas=N.blankCanvas;applyBlankCanvas();}
       if(typeof N.freeze=="boolean")toggleFreezePage(N.freeze);
@@ -1654,11 +2156,13 @@ Error generating stack: `+y.message+`
       if(typeof N.toolbarVisible=="boolean")toolbarVisible=N.toolbarVisible;
       if(typeof N.reactFilterMode=="string")reactFilterMode=N.reactFilterMode;
       ensureAfsRoot();
+      syncToolCursor();
       renderToolbar();
       renderAfsOverlays();
-      return Z?.({ok:!0,mode:activeTool==="select"?"annotate":activeTool,activeTool,blankCanvas,freezeActive,blockInteractions,markersVisible,toolbarVisible,annotations:afsAnnotations}),!0;
+      return Z?.({ok:!0,mode:activeTool,activeTool,blankCanvas,freezeActive,blockInteractions,markersVisible,toolbarVisible,annotations:afsAnnotations}),!0;
     }else if(N.type==="afs-toggle-toolbar"){
       toolbarVisible=typeof N.visible=="boolean"?N.visible:!toolbarVisible;
+      if(toolbarVisible&&!E)a1();
       ensureAfsRoot();
       renderToolbar();
       return Z?.({ok:!0,toolbarVisible}),!0;
@@ -1673,12 +2177,14 @@ Error generating stack: `+y.message+`
       renderToolbar();
       return Z?.({ok:!0,freezeActive}),!0;
     }else if(N.type==="collect-self-driving-candidates"){
+      if(typeof window.__ppSelfDriveAck==="function")window.__ppSelfDriveAck();
       const candidates=collectSelfDrivingCandidates();
       const deterministic=buildDeterministicCritiques(candidates);
       return Z({candidates,deterministic,viewport:{width:window.innerWidth,height:window.innerHeight},url:location.href,title:document.title}),!0;
     }else if(N.type==="run-self-driving-walkthrough"){
+      if(typeof window.__ppSelfDriveAck==="function")window.__ppSelfDriveAck();
       const list=Array.isArray(N.critiques)&&N.critiques.length?N.critiques:buildDeterministicCritiques(collectSelfDrivingCandidates());
-      runSelfDrivingWalkthrough(list,N.stepDelayMs).then(created=>Z({ok:!0,created,annotations:afsAnnotations,allAnnotations:afsAnnotations}));
+      runSelfDrivingWalkthrough(list,N.stepDelayMs).then(created=>{renderToolbar();Z({ok:!0,created,annotations:afsAnnotations,allAnnotations:afsAnnotations})});
       return!0;
     }else if(N.type==="set-style"){
       if(typeof N.prop=="string"&&AFS_ALLOWED_PROPS.has(N.prop)){
