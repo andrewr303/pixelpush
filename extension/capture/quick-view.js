@@ -243,7 +243,8 @@ function editor(ctx) {
       ctx.ui.consent?.where === "quick" && consentCard(ctx),
       captureDestination(ctx),
       captureRepoContext(ctx),
-      d.destination !== "github" && ctx.linear.connections.workspaces.length > 0 && h("div", { class: "qv-workspace" },
+      // A single workspace cannot be changed, and the Team chip already names it.
+      d.destination !== "github" && ctx.linear.connections.workspaces.length > 1 && h("div", { class: "qv-workspace" },
         h("span", { class: "qv-attached-label" }, "Workspace"),
         workspaceMenu(ctx, "chip")
       ),
