@@ -28,7 +28,7 @@ const ctx = {
   img: null,
   thumb: "",
   liveAnchor: null,
-  mac: /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform),
+  mac: /Mac|iPhone|iPad/.test(`${navigator.platform} ${navigator.userAgentData?.platform || ""}`),
   linear: { status: "loading", ws: null, teams: [], meta: {}, error: "", connections: emptyConnections },
   project: null,
   includeRepoContext: false,

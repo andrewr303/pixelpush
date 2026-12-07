@@ -417,7 +417,12 @@
 
 .pp-send-propose {
   flex: none;
-  padding: 6px 10px;
-  font-size: 12px;
+  /* .btn-ghost carries a margin-top for stacked layouts; in the send row it pushes the button off-centre. */
+  margin-top: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
