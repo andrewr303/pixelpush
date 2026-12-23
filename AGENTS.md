@@ -2,6 +2,22 @@
 
 A Manifest V3 browser extension. `extension/` is loaded as it is: no build step, and no source tree for the compiled files.
 
+## Skills
+
+At the start of every task, and again when the task changes, load each skill whose trigger matches before you act. Repo skills are in `.claude/skills/<name>/SKILL.md`, with the same copies in `.agents/skills/`.
+
+| When | Skill |
+| --- | --- |
+| Any coding task: writing, fixing, refactoring or reviewing code, or choosing a dependency | `ponytail` |
+| Reviewing a diff, branch, commit or PR | `ponytail-review` |
+| Auditing the repo or a folder, or asked what can be deleted | `ponytail-audit` |
+| Listing deferred `shortcut:` comments | `ponytail-debt` |
+| Asked what ponytail saves, or how to use it | `ponytail-gain`, `ponytail-help` |
+
+Run `ponytail-task-to-pr` only when the user calls it by name, because it pushes and posts on GitHub.
+
+For other work, check the skills your tool lists and the rest of these folders, and load the ones that fit. This file and the user's request override any skill, including on reply format, checks, review rounds and PR comments.
+
 ## Checks
 
 - `npm run verify` is the only gate, because there is no CI. It takes seconds and needs no `npm install`. Run it before you share a change.
