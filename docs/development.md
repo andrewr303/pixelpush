@@ -299,7 +299,7 @@ If you rebuild the bundles from an upstream source tree, drop the new output int
 
 ## Contributing
 
-The repository has no `CONTRIBUTING.md`, no CI configuration and no test suite, so these are the conventions the files themselves state.
+The repository has no `CONTRIBUTING.md` and no CI configuration, so these are the conventions the files themselves state. The tests are `scripts/*.test.mjs`, and `npm run verify` runs them.
 
 - **Report problems and ask for changes** at [github.com/andrewr303/pixelpush/issues](https://github.com/andrewr303/pixelpush/issues). The panel's feedback icon links there.
 - **Run `npm run verify`** before you share a change. It is the only automated check. It does not cover `tools/`, and it does not run the audit, so after a change to a rule, scan the [audit fixtures](#run-a-scan-against-a-fixture) by hand.

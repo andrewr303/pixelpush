@@ -17,6 +17,7 @@ copies this file and the [`licenses/`](licenses) folder into each release zip.
 | Tailwind CSS | Utility classes in `extension/panel/tailwind.css` | MIT | [Notice](#tailwind-css-mit) |
 | Instrument Sans | Panel text font | SIL OFL 1.1 | [`licenses/OFL-1.1-Instrument-Sans.txt`](licenses/OFL-1.1-Instrument-Sans.txt) |
 | JetBrains Mono | Panel code and label font | SIL OFL 1.1 | [`licenses/OFL-1.1-JetBrains-Mono.txt`](licenses/OFL-1.1-JetBrains-Mono.txt) |
+| Ponytail 5.4.0 (DietrichGebert) | Coding-agent skills in `.claude/skills/`, `.agents/skills/` and `.agents/rules/ponytail.md`; not in the extension or release zip | MIT | `.claude/skills/ponytail/LICENSE` in the repository |
 
 Everything else in this repository, including the Pixelpush panel design layer
 (`extension/panel/pixelpush.css`), the brand files in `brand/`, the helper scripts and
