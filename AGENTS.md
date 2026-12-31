@@ -20,7 +20,7 @@ For other work, check the skills your tool lists and the rest of these folders, 
 
 ## Checks
 
-- `npm run verify` is the only gate, because there is no CI. It takes seconds and needs no `npm install`. Run it before you share a change.
+- `npm run verify` is the only gate, and CI (`.github/workflows/ci.yml`) runs it on pull requests to `main`. It takes seconds and needs no `npm install`. Run it before you share a change.
 - One test file: `node --test scripts/linear.test.mjs`. One test: add `--test-name-pattern="<name>"` before the path.
 - `npm run preview` serves the side panel in a normal tab at `http://localhost:4173/__preview/?demo=1` with `chrome.*` stubbed. Use it for panel layout and styles. Selection, audit, capture and AI need the real extension.
 - For the real extension, load `extension/` unpacked. After an edit, reload it in `chrome://extensions` and reopen the side panel. To automate this, use Chromium or Chrome for Testing: branded Chrome 137 and later ignores `--load-extension`.
